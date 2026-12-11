@@ -31,8 +31,6 @@ HELM_BIN=$OUTPUT_BIN/helm
 HELM_VERSION=3.0.1
 KIND_VERSION=0.10.0
 KIND_BIN=$OUTPUT_BIN/kind
-CR_BIN=$OUTPUT_BIN/cr
-CR_VERSION=1.8.1
 
 test -d "$OUTPUT_BIN" || mkdir -p "$OUTPUT_BIN"
 
@@ -110,24 +108,4 @@ function hack::ensure_kind() {
 # hack::version_ge "$v1" "$v2" checks whether "v1" is greater or equal to "v2"
 function hack::version_ge() {
     [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$2" ]
-}
-
-function hack::verify_cr() {
-    if test -x "$CR_BIN"; then
-        return
-    fi
-    return 1
-}
-
-function hack::ensure_cr() {
-    if hack::verify_cr; then
-        $CR_BIN version
-        return 0
-    fi
-    echo "Installing chart-releaser ${CR_VERSION} ..."
-    echo 'curl --retry 10 -Lo cr.tar.gz https://github.com/helm/chart-releaser/releases/download/v${CR_VERSION}/chart-releaser_${CR_VERSION}_${OS}_${ARCH}.tar.gz'
-    curl --retry 10 -Lo cr.tar.gz https://github.com/helm/chart-releaser/releases/download/v${CR_VERSION}/chart-releaser_${CR_VERSION}_${OS}_${ARCH}.tar.gz
-    tar -xzf cr.tar.gz -C $OUTPUT_BIN
-    chmod +x $CR_BIN
-    $CR_BIN version
 }
