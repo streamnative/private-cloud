@@ -235,8 +235,8 @@ if [ -n "${RELEASE_DOCKERFILES// /}" ]; then
     # variable, and there is no parser directive (# syntax=, # escape=, # check=). Continued lines are joined first.
     # This is a port of product-release's unpinned_base_images, limits included: it doesn't parse like BuildKit
     # (heredoc bodies, comment lines inside a continued instruction and words after RUN's flags are read as
-    # instructions and flags too, and a stage named like its own image counts as a stage). Change it only with that
-    # function, so this never passes or refuses what product-release wouldn't.
+    # instructions and flags too). Change it only with that function, so this never passes or refuses what
+    # product-release wouldn't.
     unpinned="$(awk '
       function pinned(image) { return match(image, /@sha256:[0-9a-f]+$/) && RLENGTH == 72 }
       function stage_ok(ref) { return ref ~ /^[0-9]+$/ || (tolower(ref) in stages) || pinned(ref) }
@@ -268,9 +268,10 @@ if [ -n "${RELEASE_DOCKERFILES// /}" ]; then
         na = 0
         for (i = 2; i <= k; i++) if (substr(w[i], 1, 2) != "--") args[++na] = w[i]
         if (na == 0) { print "  line " n ": " text; return }
+        # Against earlier stages only: in FROM golang AS golang the image is the registry image, not the stage.
+        if (tolower(args[1]) != "scratch" && !(tolower(args[1]) in stages) && (index(args[1], "$") || !pinned(args[1])))
+          print "  line " n ": " text
         if (na >= 3 && toupper(args[2]) == "AS") stages[tolower(args[3])] = 1
-        if (tolower(args[1]) == "scratch" || (tolower(args[1]) in stages)) return
-        if (index(args[1], "$") || !pinned(args[1])) print "  line " n ": " text
       }
       {
         line = $0
