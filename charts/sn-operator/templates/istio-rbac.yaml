@@ -1,0 +1,58 @@
+{{- $istio := .Values.istio | default dict }}
+{{- $rbac := $istio.rbac | default dict }}
+{{- range $key := list "create" "manageMetricsPolicies" }}
+{{- if and (hasKey $rbac $key) (not (kindIs "bool" (get $rbac $key))) }}
+{{- fail (printf "istio.rbac.%s must be a boolean" $key) }}
+{{- end }}
+{{- end }}
+{{- if $rbac.create }}
+{{- $ns := required "istio.namespace is required when istio.rbac.create is enabled" $istio.namespace }}
+{{- if or (not (kindIs "string" $ns)) (gt (len $ns) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $ns)) }}
+{{- fail "istio.namespace must be a valid Kubernetes namespace name" }}
+{{- end }}
+{{- $operatorNS := include "sn-operator.namespace" . }}
+{{- /* The manager role already covers the install and watched namespaces. */}}
+{{- if and .Values.watchNamespaces (ne $ns $operatorNS) (not (has $ns (splitList "," .Values.watchNamespaces))) }}
+{{- $name := printf "%s-%s-istio" (include "sn-operator.fullname" .) $operatorNS }}
+{{- if and (not .Values.serviceAccount.create) (not .Values.serviceAccount.name) }}
+{{- fail "set serviceAccount.name for an existing ServiceAccount before granting cross-namespace Istio access" }}
+{{- end }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sn-operator.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.istio.io"]
+    resources: ["envoyfilters"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: ["security.istio.io"]
+    resources: ["authorizationpolicies", "requestauthentications"]
+    {{- if $rbac.manageMetricsPolicies }}
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+    {{- else }}
+    verbs: ["get", "list", "watch"]
+    {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns | quote }}
+  labels:
+    {{- include "sn-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "sn-operator.serviceAccountName" . }}
+    namespace: {{ $operatorNS }}
+{{- end }}
+{{- end }}

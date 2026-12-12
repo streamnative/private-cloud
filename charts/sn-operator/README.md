@@ -44,6 +44,65 @@ remove those entries from `volumes` and `volumeMounts` before enabling this
 setting. If the cluster already has operator CRDs, review and update their
 schemas separately because Helm skips existing CRDs in `crds/`.
 
+### Access to a shared Istio gateway
+
+With a namespaced installation, leave the gateway namespace out of
+`watchNamespaces` to avoid granting the full manager role there. To let the
+operator manage HTTP 307 redirects at the ingress gateway, create the gateway
+namespace first and enable the following values.
+
+```yaml
+watchNamespaces: "pulsar"
+istio:
+  namespace: istio-system
+  rbac:
+    create: true
+    manageMetricsPolicies: false
+```
+
+`istio.rbac.create` defaults to `false`. Enabling it sets `ISTIO_NAMESPACE`
+on the manager. Remove any duplicate entry from `env`. The chart creates a
+Role and RoleBinding in the gateway namespace for the operator ServiceAccount.
+If you use an existing account, set `serviceAccount.name` explicitly.
+
+| Resource | Access | Purpose |
+| --- | --- | --- |
+| Deployments | get, list, watch | Discover the gateway ServiceAccount |
+| EnvoyFilters | get, list, watch, create, update, delete | Manage gateway redirects to individual brokers |
+| AuthorizationPolicies and RequestAuthentications | get, list, watch | Check FullMetrics policies, including during cleanup |
+
+Enable `istio.rbac.manageMetricsPolicies` only if the operator must create,
+update or delete FullMetrics policies. Keep it enabled until cleanup finishes.
+Write permissions apply to **all objects of the granted types in that namespace**.
+Review the impact on other gateway users. This Role grants no access to Secrets,
+Pods or ConfigMaps.
+
+The chart skips the extra binding in cluster-wide mode and when the gateway
+namespace is already watched or hosts the operator. The broader manager role
+already applies in those cases.
+
+**Operator v0.22.5 limitation** — RBAC authorizes Kubernetes API requests.
+The operator cache still covers only the watched and installation namespaces.
+With the gateway outside that scope, a direct list can succeed while a cached
+Deployment, EnvoyFilter or policy read fails with `unknown namespace for the
+cache`. This deployment requires an operator that supports those cross-namespace
+reads to complete reconciliation. Adding the gateway to `watchNamespaces`
+also grants the full manager role there, including Secret access.
+
+After installation, verify access with the actual operator identity. With
+the example settings, the expected answers are `yes`, `yes`, and `no` if
+there are no other grants.
+
+```sh
+sa='system:serviceaccount:<operator-namespace>:<operator-service-account>'
+kubectl auth can-i list deployments.apps -n istio-system --as="$sa"
+kubectl auth can-i create envoyfilters.networking.istio.io -n istio-system --as="$sa"
+kubectl auth can-i get secrets -n istio-system --as="$sa"
+```
+
+Check the operator logs for cache errors and verify that the gateway EnvoyFilter
+exists for a broker configured for gateway redirects.
+
 ### Operator metrics
 
 See [the metrics reference](METRICS.md) for the metrics exposed by the

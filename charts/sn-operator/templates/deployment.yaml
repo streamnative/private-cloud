@@ -1,4 +1,6 @@
 {{- $brokerAdminAuth := .Values.brokerAdminAuth | default dict }}
+{{- $istio := .Values.istio | default dict }}
+{{- $istioRBAC := $istio.rbac | default dict }}
 {{- if and $brokerAdminAuth.enabled (not (and (kindIs "slice" $brokerAdminAuth.audiences) $brokerAdminAuth.audiences)) }}
 {{- fail "brokerAdminAuth.audiences must be a non-empty list when enabled" }}
 {{- end }}
@@ -76,7 +78,14 @@ spec:
           value: "false"
         - name: ORCA_AGENT_ENABLE
           value: "false"
+        {{- if $istioRBAC.create }}
+        - name: ISTIO_NAMESPACE
+          value: {{ $istio.namespace | quote }}
+        {{- end }}
         {{- range .Values.env }}
+        {{- if and $istioRBAC.create (eq .name "ISTIO_NAMESPACE") }}
+        {{- fail "set istio.namespace instead of env.ISTIO_NAMESPACE when istio.rbac.create is enabled" }}
+        {{- end }}
         {{- if or (not $brokerAdminAuth.enabled) (not (has .name $managedEnv)) }}
         {{- toYaml (list .) | nindent 8 }}
         {{- end }}
