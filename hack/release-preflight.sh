@@ -13,8 +13,9 @@
 #      this: for a repo that ships no image);
 #   6. each chart's Chart.yaml at the commit has this version (RELEASE_CHARTS="" skips this: for a repo that ships no
 #      chart).
-# Read-only: it fetches from origin and reads the GitHub API with gh. It stops at the first problem. When it prints
-# ok, run product-release's own read-only check last, as it says: that one is authoritative.
+# It changes nothing on origin or GitHub: it reads the GitHub API with gh and fetches the release branches from
+# origin (which updates this clone's remote-tracking refs). It stops at the first problem. When it prints ok, run
+# product-release's own read-only check last, as it says: that one is authoritative.
 # It runs one piece of the repo's code: .ci/changelog.py as of the commit, if there is one, with python3 -I and an
 # empty environment (PATH aside, HOME a temporary directory), so it gets no token or credential from yours. That file
 # is reviewed code on a protected branch, but it can still read your files: check a change to it before you run this.
@@ -29,7 +30,7 @@ set -euo pipefail
 # --- Settings: fill these in for the repo, from its table in product-release's projects.toml -------------------------
 TAG_PREFIX="${TAG_PREFIX-sn-operator-}"                         # tag_prefix: the tag is ${TAG_PREFIX}X.Y.Z
 TAG_PATTERN="${TAG_PATTERN-sn-operator-*}"                      # tag_pattern, a glob such as v2.*; empty: any
-RELEASE_BRANCHES="${RELEASE_BRANCHES:-main}"                    # release_branches, space-separated
+RELEASE_BRANCHES="${RELEASE_BRANCHES-main}"                     # release_branches, space-separated
 RELEASE_DOCKERFILES="${RELEASE_DOCKERFILES-}"                   # each image's dockerfile; empty: no images
 RELEASE_CHARTS="${RELEASE_CHARTS-sn-operator=charts/sn-operator}" # charts, as name=path pairs; empty: no charts
 CHART_APP_VERSION_PREFIX="${CHART_APP_VERSION_PREFIX-v}"        # images_from: that project's tag_prefix; empty: none
@@ -82,9 +83,14 @@ command -v gh >/dev/null || die "gh (the GitHub CLI) is required, signed in to g
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# The git checks read origin and the API checks read REPO: they must be one repo.
+url="$(git config --get remote.origin.url)" || die "no origin remote"
+url_repo="$(printf '%s\n' "$url" | sed -E 's#^.*github\.com[:/]+##; s#\.git$##; s#/+$##')"
 if [ -z "$REPO" ]; then
-  url="$(git config --get remote.origin.url)" || die "no origin remote: set REPO=owner/name"
-  REPO="$(printf '%s\n' "$url" | sed -E 's#^.*github\.com[:/]+##; s#\.git$##; s#/+$##')"
+  REPO="$url_repo"
+elif [[ "$url" == *github.com[:/]* ]] &&
+  [ "$(printf '%s' "$url_repo" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]')" ]; then
+  die "origin is $url_repo, not REPO=$REPO: the checks read both, so point origin at $REPO"
 fi
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "can't tell the GitHub repo from origin: set REPO=owner/name"
 
@@ -94,7 +100,6 @@ remote_tag="$(git ls-remote --tags origin "refs/tags/$tag")" || die "git ls-remo
 if local_tag="$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}")" && [ "$local_tag" != "$sha" ]; then
   die "tag $tag exists only here, at $local_tag, not $sha: it was never pushed; delete it (git tag -d $tag) and run this again"
 fi
-git fetch --quiet --tags origin || die "git fetch --tags origin failed"
 
 # --- 2. The protected release branch ---------------------------------------------------------------------------------
 # As product-release decides it: the first of RELEASE_BRANCHES that holds the commit and is protected. The default
@@ -124,6 +129,9 @@ for b in "${branches[@]}"; do
   fi
   unprotected="$unprotected $b"
 done
+# A remote-tracking ref given as the commit (origin/main) was resolved before the fetch: it must not have moved.
+now="$(git rev-parse --verify --quiet "${ref}^{commit}")" || true
+[ "$now" = "$sha" ] || die "$ref was $sha before the fetch and is ${now:-gone} now: run this again with the commit you mean to tag"
 if [ -z "$branch" ]; then
   msg="commit $sha is not on a protected release branch on origin ($RELEASE_BRANCHES): merge it through a pull request first"
   [ -z "$unprotected" ] || msg="$msg; on but not protected:$unprotected"
@@ -212,7 +220,9 @@ if [ -n "$CHANGELOG" ]; then
   if [ -n "$final" ] && [ -z "$notes" ]; then
     die "$CHANGELOG at $sha has no '## $tag' section, or it is empty: add it in a pull request before tagging"
   fi
-  [ "${#notes}" -le 20000 ] || die "the '## $tag' section of $CHANGELOG is ${#notes} characters; the limit is 20000"
+  # Characters as product-release counts them (code points), in any locale: UTF-8 bytes less continuation bytes.
+  chars="$(printf '%s' "$notes" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')"
+  [ "$chars" -le 20000 ] || die "the '## $tag' section of $CHANGELOG is $chars characters; the limit is 20000"
 fi
 
 # --- 5. Digest pins --------------------------------------------------------------------------------------------------
