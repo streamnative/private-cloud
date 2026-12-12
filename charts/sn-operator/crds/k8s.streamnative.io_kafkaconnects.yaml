@@ -4230,6 +4230,27 @@ spec:
                 type: boolean
               retainOrdering:
                 type: boolean
+              runtime:
+                properties:
+                  protocol:
+                    enum:
+                    - lakestream
+                    type: string
+                  storageCatalogRef:
+                    properties:
+                      name:
+                        default: ""
+                        type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  type:
+                    enum:
+                    - kafka
+                    - uniconn
+                    type: string
+                required:
+                - type
+                type: object
               runtimeFlags:
                 type: string
               secretsMap:

@@ -18,6 +18,13 @@ image:
 
 env: []
 
+# -- Project the operator ServiceAccount token for broker administration.
+# Configure broker issuer trust and authorization before enabling it.
+brokerAdminAuth:
+  enabled: false
+  audiences: []
+  expirationSeconds: 3600
+
 # -- Metrics listener and scrape configuration.
 metrics:
   # -- Address the manager listens on. Use 0.0.0.0 so the metrics Service can reach it.
@@ -72,6 +79,17 @@ fullnameOverride: ""
 # If it's empty, the controller watches for pulsar objects across all namespaces.
 # If specified, the deployment is "namespaced" and role/role-binding will be created instead of clusterrole/clusterrolebinding.
 watchNamespaces: ""
+
+# Extra access for a shared Istio gateway outside watchNamespaces.
+# This grants Kubernetes permissions without expanding the operator cache.
+istio:
+  # -- Existing gateway namespace. Sets ISTIO_NAMESPACE when rbac.create is true.
+  namespace: istio-system
+  rbac:
+    # -- Read gateway Deployments and security policies, and manage EnvoyFilters.
+    create: false
+    # -- Also manage AuthorizationPolicies and RequestAuthentications for FullMetrics.
+    manageMetricsPolicies: false
 
 serviceAccount:
   # -- Specifies whether a service account should be created

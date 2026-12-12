@@ -157,6 +157,20 @@ rules:
   - list
   - update
 - apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  - listenersets
+  - tlsroutes
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
   - k8s.streamnative.io
   resources:
   - agentenvironments
@@ -199,18 +213,23 @@ rules:
   resources:
   - agentfunctions/finalizers
   - agenttriggers/finalizers
+  - aigateways/finalizers
   - apikeys/finalizers
   - connections/finalizers
   - consoles/finalizers
   - coordinators/finalizers
+  - identitypools/finalizers
   - kafkaclusters/finalizers
   - kafkaconnects/finalizers
   - kafkarestproxies/finalizers
   - mqttproxies/finalizers
+  - oidcproviders/finalizers
   - oxiaclusters/finalizers
   - oxianamespaces/finalizers
   - pfsqlclusters/finalizers
   - pulsarcoordinators/finalizers
+  - rolebindings/finalizers
+  - roles/finalizers
   - snschemaregistries/finalizers
   - sqlcatalogs/finalizers
   - sqlgateways/finalizers
@@ -226,18 +245,23 @@ rules:
   resources:
   - agentfunctions/status
   - agenttriggers/status
+  - aigateways/status
   - apikeys/status
   - connections/status
   - consoles/status
   - coordinators/status
+  - identitypools/status
   - kafkaclusters/status
   - kafkaconnects/status
   - kafkarestproxies/status
   - mqttproxies/status
+  - oidcproviders/status
   - oxiaclusters/status
   - oxianamespaces/status
   - pfsqlclusters/status
   - pulsarcoordinators/status
+  - rolebindings/status
+  - roles/status
   - snschemaregistries/status
   - sqlcatalogs/status
   - sqlgateways/status
@@ -253,6 +277,7 @@ rules:
 - apiGroups:
   - k8s.streamnative.io
   resources:
+  - aigateways
   - connectorcatalogs
   verbs:
   - get
@@ -261,6 +286,10 @@ rules:
 - apiGroups:
   - k8s.streamnative.io
   resources:
+  - identitypools
+  - oidcproviders
+  - rolebindings
+  - roles
   - sqlcatalogs
   - virtualkafkaclusters
   verbs:

@@ -1,0 +1,26 @@
+{{- $brokerAdminAuth := .Values.brokerAdminAuth | default dict }}
+{{- if $brokerAdminAuth.enabled }}
+{{- if or (not (regexMatch "^[0-9]+$" (toString $brokerAdminAuth.expirationSeconds))) (lt (int64 $brokerAdminAuth.expirationSeconds) 600) }}
+{{- fail "brokerAdminAuth.expirationSeconds must be an integer of at least 600" }}
+{{- end }}
+{{- $files := dict }}
+{{- range $index, $audience := $brokerAdminAuth.audiences }}
+{{- if or (not (kindIs "string" $audience)) (not (trim $audience)) }}
+{{- fail "brokerAdminAuth.audiences entries must be non-empty strings" }}
+{{- end }}
+{{- if hasKey $files $audience }}
+{{- fail "brokerAdminAuth.audiences entries must be unique" }}
+{{- end }}
+{{- $_ := set $files $audience (printf "/var/run/sn-operator/broker-admin/audience-%d/token" $index) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sn-operator.brokerAdminTokenConfigName" . }}
+  namespace: {{ include "sn-operator.namespace" . }}
+  labels:
+    {{- include "sn-operator.labels" . | nindent 4 }}
+data:
+  token-files.json: |
+    {{- $files | toPrettyJson | nindent 4 }}
+{{- end }}

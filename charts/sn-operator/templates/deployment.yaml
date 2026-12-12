@@ -1,3 +1,10 @@
+{{- $brokerAdminAuth := .Values.brokerAdminAuth | default dict }}
+{{- $istio := .Values.istio | default dict }}
+{{- $istioRBAC := $istio.rbac | default dict }}
+{{- if and $brokerAdminAuth.enabled (not (and (kindIs "slice" $brokerAdminAuth.audiences) $brokerAdminAuth.audiences)) }}
+{{- fail "brokerAdminAuth.audiences must be a non-empty list when enabled" }}
+{{- end }}
+{{- $managedEnv := list "OPERATOR_NAMESPACE" "OPERATOR_SERVICE_ACCOUNT" "SN_OPERATOR_SERVICE_ACCOUNT_TOKEN_ENABLE" "SN_OPERATOR_BROKER_ADMIN_TOKEN_CONFIG_FILE" "SN_OPERATOR_BROKER_ADMIN_TOKEN_FILES" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -52,13 +59,36 @@ spec:
         - name: SN_AGENT_ENABLE
           value: "1"
         - name: OPERATOR_NAMESPACE
+          {{- if $brokerAdminAuth.enabled }}
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: OPERATOR_SERVICE_ACCOUNT
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.serviceAccountName
+        - name: SN_OPERATOR_SERVICE_ACCOUNT_TOKEN_ENABLE
+          value: "true"
+        - name: SN_OPERATOR_BROKER_ADMIN_TOKEN_CONFIG_FILE
+          value: /var/run/sn-operator/broker-admin-config/token-files.json
+          {{- else }}
           value: {{ include "sn-operator.namespace" .}}
+          {{- end }}
         - name: AGENT_FUNCTION_ENABLE
           value: "false"
         - name: ORCA_AGENT_ENABLE
           value: "false"
-        {{- if .Values.env }}
-        {{- toYaml .Values.env | nindent 8 }}
+        {{- if $istioRBAC.create }}
+        - name: ISTIO_NAMESPACE
+          value: {{ $istio.namespace | quote }}
+        {{- end }}
+        {{- range .Values.env }}
+        {{- if and $istioRBAC.create (eq .name "ISTIO_NAMESPACE") }}
+        {{- fail "set istio.namespace instead of env.ISTIO_NAMESPACE when istio.rbac.create is enabled" }}
+        {{- end }}
+        {{- if or (not $brokerAdminAuth.enabled) (not (has .name $managedEnv)) }}
+        {{- toYaml (list .) | nindent 8 }}
+        {{- end }}
         {{- end }}
         name: {{ .Values.containerName | default "manager" | quote }}
         securityContext:
@@ -77,13 +107,40 @@ spec:
           periodSeconds: 20
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
-        {{- if .Values.volumeMounts }}
+        {{- if or .Values.volumeMounts $brokerAdminAuth.enabled }}
         volumeMounts:
-          {{- toYaml .Values.volumeMounts | nindent 10 }}
+          {{- with .Values.volumeMounts }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
+          {{- if $brokerAdminAuth.enabled }}
+          - name: broker-admin-token-config
+            mountPath: /var/run/sn-operator/broker-admin-config
+            readOnly: true
+          - name: broker-admin-tokens
+            mountPath: /var/run/sn-operator/broker-admin
+            readOnly: true
+          {{- end }}
         {{- end }}
-      {{- if .Values.volumes }}
+      {{- if or .Values.volumes $brokerAdminAuth.enabled }}
       volumes:
-        {{- toYaml .Values.volumes | nindent 8 }}
+        {{- with .Values.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $brokerAdminAuth.enabled }}
+        - name: broker-admin-token-config
+          configMap:
+            name: {{ include "sn-operator.brokerAdminTokenConfigName" . }}
+        - name: broker-admin-tokens
+          projected:
+            defaultMode: 292
+            sources:
+            {{- range $index, $audience := $brokerAdminAuth.audiences }}
+            - serviceAccountToken:
+                audience: {{ $audience | quote }}
+                expirationSeconds: {{ int64 $brokerAdminAuth.expirationSeconds }}
+                path: audience-{{ $index }}/token
+            {{- end }}
+        {{- end }}
       {{- end }}
       nodeSelector:
         {{- toYaml .Values.nodeSelector | nindent 8 }}
