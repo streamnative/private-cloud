@@ -18,6 +18,13 @@ image:
 
 env: []
 
+# -- Project the operator ServiceAccount token for broker administration.
+# Configure broker issuer trust and authorization before enabling it.
+brokerAdminAuth:
+  enabled: false
+  audiences: []
+  expirationSeconds: 3600
+
 # -- Metrics listener and scrape configuration.
 metrics:
   # -- Address the manager listens on. Use 0.0.0.0 so the metrics Service can reach it.

@@ -82,3 +82,10 @@ Create the name of role manager to use
 {{- define "sn-operator.roleLeaderElectionName" -}}
 {{- printf "%s-%s" (include "sn-operator.fullname" .) "leader-election-role" -}}
 {{- end -}}
+
+{{/*
+Name of the ConfigMap containing the broker admin token file mapping.
+*/}}
+{{- define "sn-operator.brokerAdminTokenConfigName" -}}
+{{- printf "%s-broker-admin-token-files" (include "sn-operator.fullname" .) -}}
+{{- end }}

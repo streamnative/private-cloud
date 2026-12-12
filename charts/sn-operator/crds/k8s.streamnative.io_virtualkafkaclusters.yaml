@@ -71,6 +71,42 @@ spec:
                 - name
                 - namespace
                 type: object
+              resourceConfig:
+                properties:
+                  enabled:
+                    type: boolean
+                  quotas:
+                    properties:
+                      consumerByteRate:
+                        format: int64
+                        minimum: 1048576
+                        type: integer
+                      controllerMutationRate:
+                        format: int64
+                        minimum: 1
+                        type: integer
+                      producerByteRate:
+                        format: int64
+                        minimum: 1048576
+                        type: integer
+                      requestPercentage:
+                        format: int32
+                        maximum: 100
+                        minimum: 1
+                        type: integer
+                    type: object
+                  resourceLimits:
+                    properties:
+                      maxPartitions:
+                        format: int64
+                        minimum: 1
+                        type: integer
+                      maxTopics:
+                        format: int64
+                        minimum: 1
+                        type: integer
+                    type: object
+                type: object
               tenantIdentity:
                 properties:
                   instanceName:

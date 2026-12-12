@@ -19,6 +19,31 @@ Before installing StreamNative Private Cloud, you need to import a valid license
 
 Follow our [Quick Start](https://docs.streamnative.io/private/private-cloud-quickstart) guide to quickly provision and manage Pulsar clusters with the StreamNative Private Cloud.
 
+### Broker administration with a ServiceAccount token
+
+Enable projected tokens for brokers that already trust the operator's Kubernetes
+issuer, audience, and ServiceAccount subject.
+
+```yaml
+brokerAdminAuth:
+  enabled: true
+  audiences:
+    - urn:sn:cloud:example-org
+  expirationSeconds: 3600
+```
+
+Replace the example audience with the one configured on your brokers. The
+operator identity is `system:serviceaccount:<namespace>:<service-account>`.
+Use `serviceAccount.name` to retain an identity that is already authorized on
+the brokers. The chart mounts a rotating token per audience and a ConfigMap
+that maps audiences to token paths. Keep the operator's Kubernetes API
+credentials available alongside the broker tokens.
+
+If you previously supplied the broker token volumes and mounts manually,
+remove those entries from `volumes` and `volumeMounts` before enabling this
+setting. If the cluster already has operator CRDs, review and update their
+schemas separately because Helm skips existing CRDs in `crds/`.
+
 ### Operator metrics
 
 See [the metrics reference](METRICS.md) for the metrics exposed by the
