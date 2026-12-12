@@ -15,12 +15,19 @@
 #      chart).
 # Read-only: it fetches from origin and reads the GitHub API with gh. It stops at the first problem. When it prints
 # ok, run product-release's own read-only check last, as it says: that one is authoritative.
+# It runs one piece of the repo's code: .ci/changelog.py as of the commit, if there is one, with python3 -I and an
+# empty environment (PATH aside, HOME a temporary directory), so it gets no token or credential from yours. That file
+# is reviewed code on a protected branch, but it can still read your files: check a change to it before you run this.
+#
+# For projects product-release builds from source (build = go-images, maven-node-images, pnpm-images or helm). A
+# project built elsewhere (attested-images, base-image: Private Cloud Pulsar) has no Release checks run and follows
+# its own release procedure, in product-release's docs/private-cloud.md and release-<product> skill: don't copy this.
 #
 # Template: streamnative/eng-kb .claude/skills/product-release-onboard/references/release-preflight.sh
 set -euo pipefail
 
 # --- Settings: fill these in for the repo, from its table in product-release's projects.toml -------------------------
-TAG_PREFIX="${TAG_PREFIX:-sn-operator-}"                        # tag_prefix: the tag is ${TAG_PREFIX}X.Y.Z
+TAG_PREFIX="${TAG_PREFIX-sn-operator-}"                         # tag_prefix: the tag is ${TAG_PREFIX}X.Y.Z
 TAG_PATTERN="${TAG_PATTERN-sn-operator-*}"                      # tag_pattern, a glob such as v2.*; empty: any
 RELEASE_BRANCHES="${RELEASE_BRANCHES:-main}"                    # release_branches, space-separated
 RELEASE_DOCKERFILES="${RELEASE_DOCKERFILES-}"                   # each image's dockerfile; empty: no images
@@ -71,6 +78,9 @@ case "$version" in
 esac
 
 sha="$(git rev-parse --verify --quiet "${ref}^{commit}")" || die "'$ref' is not a commit"
+command -v gh >/dev/null || die "gh (the GitHub CLI) is required, signed in to github.com (gh auth login)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 
 if [ -z "$REPO" ]; then
   url="$(git config --get remote.origin.url)" || die "no origin remote: set REPO=owner/name"
@@ -78,12 +88,13 @@ if [ -z "$REPO" ]; then
 fi
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "can't tell the GitHub repo from origin: set REPO=owner/name"
 
-git fetch --quiet --tags origin || die "git fetch --tags origin failed"
-if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
-  die "tag $tag already exists: release tags can't be moved or reused, pick the next version"
-fi
 remote_tag="$(git ls-remote --tags origin "refs/tags/$tag")" || die "git ls-remote origin failed"
 [ -z "$remote_tag" ] || die "tag $tag already exists on origin: release tags can't be moved or reused, pick the next version"
+# Not on origin, so the version is still free. A tag made here but not pushed must be at this commit.
+if local_tag="$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}")" && [ "$local_tag" != "$sha" ]; then
+  die "tag $tag exists only here, at $local_tag, not $sha: it was never pushed; delete it (git tag -d $tag) and run this again"
+fi
+git fetch --quiet --tags origin || die "git fetch --tags origin failed"
 
 # --- 2. The protected release branch ---------------------------------------------------------------------------------
 # As product-release decides it: the first of RELEASE_BRANCHES that holds the commit and is protected. The default
@@ -95,11 +106,16 @@ branch=""
 missing=""
 unprotected=""
 for b in "${branches[@]}"; do
-  if ! git fetch --quiet origin "+refs/heads/$b:refs/remotes/origin/$b" 2>/dev/null; then
+  if ! git fetch --quiet origin "+refs/heads/$b:refs/remotes/origin/$b" 2>"$tmp/fetch.err"; then
+    heads="$(git ls-remote --heads origin "refs/heads/$b")" || die "git ls-remote origin failed"
+    [ -z "$heads" ] || die "git fetch origin $b failed: $(cat "$tmp/fetch.err")"
     missing="$missing $b"
     continue
   fi
-  git merge-base --is-ancestor "$sha" "refs/remotes/origin/$b" || continue
+  rc=0
+  git merge-base --is-ancestor "$sha" "refs/remotes/origin/$b" || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 1 ] || die "git merge-base --is-ancestor $sha origin/$b failed (exit $rc): a shallow clone? git fetch --unshallow"
+  [ "$rc" = 0 ] || continue
   protected="$(gh api "repos/$REPO/branches/$b" --jq '.protected')" ||
     die "couldn't read branch $b of $REPO (gh api repos/$REPO/branches/$b)"
   if [ "$protected" = "true" ]; then
@@ -146,9 +162,6 @@ fi
 [ "$conclusion" = "success" ] || die "Release checks on $sha concluded '$conclusion': fix it before tagging ($check_url)"
 
 # --- 4. Release notes ------------------------------------------------------------------------------------------------
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-
 # A final release needs its section; a release candidate may have one, and then it is its notes.
 notes=""
 if [ -n "$CHANGELOG" ]; then
@@ -157,13 +170,20 @@ if [ -n "$CHANGELOG" ]; then
     if git cat-file -e "$sha:.ci/changelog.py" 2>/dev/null; then
       # The repo's own rule, as of the commit being tagged: its structure check (released sections aren't compared
       # with their tags here), then the section.
+      command -v python3 >/dev/null || die "python3 is required: $CHANGELOG is checked with the repo's .ci/changelog.py"
       git show "$sha:.ci/changelog.py" >"$tmp/changelog.py"
-      changelog_py() { (cd "$tmp/src" && CHANGELOG="$CHANGELOG" GH_TOKEN="" GITHUB_REPOSITORY="" python3 -I "$tmp/changelog.py" "$@" 2>&1); }
+      mkdir "$tmp/home"
+      # stdout is the result; stderr (warnings, ::error lines) is only for the message when it fails.
+      changelog_py() {
+        (cd "$tmp/src" && env -i PATH="$PATH" HOME="$tmp/home" CHANGELOG="$CHANGELOG" \
+          python3 -I -X utf8 "$tmp/changelog.py" "$@" 2>"$tmp/changelog.err")
+      }
+      changelog_err() { cat "$tmp/changelog.err" - | sed 's/^::error[^:]*:://'; }
       if ! out="$(changelog_py check)"; then
-        die "$(printf '%s\n' "$out" | sed 's/^::error[^:]*:://')"
+        die "$(printf '%s\n' "$out" | changelog_err)"
       fi
       if ! notes="$(changelog_py section "$tag")"; then
-        [ -z "$final" ] || die "$(printf '%s\n' "$notes" | sed 's/^::error[^:]*:://')"
+        [ -z "$final" ] || die "$(printf '%s\n' "$notes" | changelog_err)"
         notes=""
       fi
     else
@@ -183,9 +203,9 @@ if [ -n "$CHANGELOG" ]; then
         found { print }
         !found && heading($0) { found = 1 }
       ' "$tmp/src/$CHANGELOG")"
-      notes="${notes#"${notes%%[![:space:]]*}"}"
-      notes="${notes%"${notes##*[![:space:]]}"}"
     fi
+    notes="${notes#"${notes%%[![:space:]]*}"}"
+    notes="${notes%"${notes##*[![:space:]]}"}"
   elif [ -n "$final" ]; then
     die "$sha has no $CHANGELOG: a final release needs its '## $tag' section"
   fi
@@ -203,6 +223,10 @@ if [ -n "${RELEASE_DOCKERFILES// /}" ]; then
     # product-release's rule: every image a FROM, COPY --from, ADD --from or RUN --mount=...from= names is
     # image@sha256:<64 hex> (scratch, an earlier stage's name and a stage number aside), no FROM image uses a
     # variable, and there is no parser directive (# syntax=, # escape=, # check=). Continued lines are joined first.
+    # This is a port of product-release's unpinned_base_images, limits included: it doesn't parse like BuildKit
+    # (heredoc bodies, comment lines inside a continued instruction and words after RUN's flags are read as
+    # instructions and flags too, and a stage named like its own image counts as a stage). Change it only with that
+    # function, so this never passes or refuses what product-release wouldn't.
     unpinned="$(awk '
       function pinned(image) { return match(image, /@sha256:[0-9a-f]+$/) && RLENGTH == 72 }
       function stage_ok(ref) { return ref ~ /^[0-9]+$/ || (tolower(ref) in stages) || pinned(ref) }
@@ -268,6 +292,7 @@ if [ -n "${RELEASE_CHARTS// /}" ]; then
     git show "$sha:$path/Chart.yaml" >"$tmp/Chart.yaml" 2>/dev/null || die "$sha has no $path/Chart.yaml (RELEASE_CHARTS)"
     [ "$(chart_field "$tmp/Chart.yaml" name)" = "$name" ] || die "$path/Chart.yaml at $sha is not chart '$name'"
     v="$(chart_field "$tmp/Chart.yaml" version)"
+    [ -n "$v" ] || die "can't read a version from $path/Chart.yaml at $sha: write it as one line, version: X.Y.Z"
     [ "$v" = "$version" ] || die "$path/Chart.yaml at $sha has version '${v}', not $version: set it in a pull request before tagging"
     ! grep -Eq '^dependencies[[:space:]]*:' "$tmp/Chart.yaml" ||
       die "$path/Chart.yaml at $sha declares dependencies; a release packages only the chart's own files"
