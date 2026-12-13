@@ -81,13 +81,16 @@ The chart skips the extra binding in cluster-wide mode and when the gateway
 namespace is already watched or hosts the operator. The broader manager role
 already applies in those cases.
 
-**Operator v0.22.5 limitation** — RBAC authorizes Kubernetes API requests.
-The operator cache still covers only the watched and installation namespaces.
-With the gateway outside that scope, a direct list can succeed while a cached
-Deployment, EnvoyFilter or policy read fails with `unknown namespace for the
-cache`. This deployment requires an operator that supports those cross-namespace
-reads to complete reconciliation. Adding the gateway to `watchNamespaces`
-also grants the full manager role there, including Secret access.
+Starting with v0.22.7, the operator reads gateway Deployments, EnvoyFilters,
+AuthorizationPolicies and RequestAuthentications directly from the Kubernetes
+API when the gateway namespace is outside the watch scope. The operator
+cache stays scoped to the watched namespaces and the installation namespace.
+
+When upgrading from v0.22.5, remove the gateway namespace from
+`watchNamespaces` and enable `istio.rbac.create` in the same Helm upgrade.
+If you set `image.manager.tag`, update it to v0.22.7 or remove the override
+to use the chart default. Keeping the gateway in `watchNamespaces` grants
+the full manager Role there, including access to Secrets.
 
 After installation, verify access with the actual operator identity. With
 the example settings, the expected answers are `yes`, `yes`, and `no` if
