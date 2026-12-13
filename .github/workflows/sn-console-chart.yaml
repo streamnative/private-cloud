@@ -29,3 +29,8 @@ jobs:
           helm lint charts/sn-console --strict -f tests/sn-console/values.yaml
           helm package charts/sn-console --destination "$RUNNER_TEMP"
           helm template ui "$RUNNER_TEMP"/sn-console-*.tgz -n console -f tests/sn-console/values.yaml > /dev/null
+      - name: Lint and render the package with the release values
+        run: |
+          helm lint charts/sn-console --strict -f charts/sn-console/ci/scan-values.yaml
+          tar -xzOf "$RUNNER_TEMP"/sn-console-*.tgz sn-console/ci/scan-values.yaml > "$RUNNER_TEMP/scan-values.yaml"
+          helm template release "$RUNNER_TEMP"/sn-console-*.tgz -f "$RUNNER_TEMP/scan-values.yaml" > /dev/null
