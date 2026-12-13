@@ -2,4 +2,4 @@ apiVersion: v2
 name: sn-console
 description: StreamNative Console and the local inventory API for Private Cloud
 type: application
-version: 0.1.0-rc.0
+version: 2.0.0-rc.0

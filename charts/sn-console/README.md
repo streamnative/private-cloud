@@ -9,18 +9,25 @@ in your Kubernetes cluster. It does not require access to a hosted Cloud API.
 | Private Cloud API Server | Reports inventory, membership and permissions from the selected namespaces. Only the Console needs access to its ClusterIP Service. |
 | Route controller | Watches workloads and Services and maintains one Istio VirtualService for the workload proxy. Runs separately from the API server using the same image. |
 
-The chart is in preview. Use the local chart directory from this repository.
-Supply verified image digests in your site values. The chart has no default
+This is the `sn-console` v2 release candidate. Use the local chart directory
+and supply verified image digests in your site values. The chart has no default
 release images yet.
 
-### Existing sn-console installations
+## Migrate from v1
 
-The [earlier sn-console chart](https://github.com/streamnative/charts/tree/sn-console-1.13.0/charts/sn-console)
-deploys `streamnative/private-cloud-console`. This chart deploys
-`streamnative/sn-console` with a different configuration and authentication
-model. For a migration from the earlier chart, use a separate Helm release
-and distinct hostnames. Verify sign-in and workload permissions before
-switching traffic. Do not reuse the old values or upgrade that release in place.
+The [sn-console 1.x chart](https://github.com/streamnative/charts/tree/sn-console-1.13.0/charts/sn-console)
+and the operator-managed `Console` CR both deploy `streamnative/private-cloud-console`.
+You can keep either deployment during the transition. The v2 chart runs
+`streamnative/sn-console` and does not adopt or remove the CR.
+
+1. Keep the existing release or CR and its values, credentials and routes.
+   Pin the 1.x chart version for any maintenance upgrades.
+2. Install v2 under a different release name with separate hostnames and
+   fresh values. Register the new Auth0 URLs before signing in. Do not
+   upgrade a 1.x release in place or pass its values to v2.
+3. [Verify access](#verify-and-upgrade) and switch traffic only after the
+   expected allowed and denied operations match. Keep the original routes
+   available for rollback until the cutover is complete.
 
 ## Before you install
 
@@ -184,14 +191,11 @@ names to hostnames.
   namespace's Topics page. Check that a second, unauthorized target denies
   access. The broker enforces Pulsar Admin permissions. Reload Console after
   a grant change to refresh the permission review.
-- This installation replaces the need to deploy the legacy operator-managed
-  `Console` example. It does not adopt or remove an existing CR. If switching
-  from that deployment, validate the new installation on separate hostnames
-  and plan the DNS and route cutover before retiring the old one.
-- When upgrading a standalone Helm release that already uses the route
-  controller, keep the release name, namespace, gateway, organization, workload
-  scope and session Secret. Remove the previous `standalone.enabled`,
-  `cloudApiBaseUrl` and `auth0.audience` keys. Review the complete site values
-  against [values.yaml](values.yaml) and use `helm upgrade --reset-values`
-  with that file. If the existing release owns static workload routes, plan
-  a maintenance window to prevent competing routes during the transition.
+- For an existing v2 release, keep the release name, namespace, gateway,
+  organization, workload scope and session Secret. If migrating from an
+  earlier standalone preview with the same controller, remove the obsolete
+  `standalone.enabled`, `cloudApiBaseUrl` and `auth0.audience` keys. Review the
+  complete site values against [values.yaml](values.yaml) and run
+  `helm upgrade --reset-values` with the updated file. If the existing release
+  owns static workload routes, plan a maintenance window to prevent competing
+  routes during the transition.

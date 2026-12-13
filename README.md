@@ -21,10 +21,21 @@ Follow our [Quick Start](https://docs.streamnative.io/private/private-cloud-quic
 
 ### StreamNative Console
 
-Use the [sn-console Helm chart](charts/sn-console/README.md) to deploy Console,
-the Private Cloud API Server and the workload route controller. If you already
-run an operator-managed Console, review the
-[migration steps](charts/sn-console/README.md#verify-and-upgrade) before switching traffic.
+Keep your current Console installation while evaluating v2. The v1 and v2
+labels refer to the `sn-console` Helm chart generations. The operator-managed
+`Console` resource is another way to deploy the legacy application.
+
+| Capability | v1 · Existing installations | v2 · Release candidate |
+| --- | --- | --- |
+| Installation | [Operator-managed Console example](console/console.yaml) or [sn-console 1.x](https://github.com/streamnative/charts/tree/sn-console-1.13.0/charts/sn-console) | [sn-console 2.0.0-rc.0](charts/sn-console/README.md) |
+| Console image | `streamnative/private-cloud-console` | `streamnative/sn-console` |
+| Sign-in | The 1.x chart includes Pulsar JWT, Vault and SSO settings for Google, Azure and Okta. | Auth0 SPA with PKCE and an organization-specific audience. The local API reports permissions from workload identity pools and role bindings. |
+| Pulsar connections | Configure the broker web service URL and authentication for the installation. | Discover Pulsar clusters across selected namespaces. Brokers enforce Pulsar Admin permissions. |
+| Workload routing | The legacy example points Console at a configured service endpoint. | A separate controller maintains Istio routes for Pulsar Admin and optionally Kafka Admin and Schema Registry. An externally managed proxy is also supported. |
+
+**To move to v2**, install a separate release with new values and hostnames.
+Follow the [migration steps](charts/sn-console/README.md#migrate-from-v1)
+before switching traffic. Existing v1 deployments can continue using their current configuration.
 
 ### Releasing the sn-operator chart
 
