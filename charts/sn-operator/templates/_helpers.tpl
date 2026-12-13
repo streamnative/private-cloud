@@ -68,6 +68,17 @@ Expand to the namespace pulsar installs into.
 {{- default .Release.Namespace .Values.namespace -}}
 {{- end -}}
 
+{{/* Only an explicit empty string selects cluster-wide manager access. */}}
+{{- define "sn-operator.watchNamespaces" -}}
+{{- if eq .Values.watchNamespaces nil -}}
+{{- include "sn-operator.namespace" . -}}
+{{- else if kindIs "string" .Values.watchNamespaces -}}
+{{- .Values.watchNamespaces -}}
+{{- else -}}
+{{- fail "watchNamespaces must be a comma-separated string or null" -}}
+{{- end -}}
+{{- end -}}
+
 
 {{/*
 Create the name of cluster role manager to use

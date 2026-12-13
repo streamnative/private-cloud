@@ -46,13 +46,17 @@ schemas separately because Helm skips existing CRDs in `crds/`.
 
 ### Access to a shared Istio gateway
 
-With a namespaced installation, leave the gateway namespace out of
-`watchNamespaces` to avoid granting the full manager role there. To let the
-operator manage HTTP 307 redirects at the ingress gateway, create the gateway
-namespace first and enable the following values.
+By default, the operator watches only its installation namespace. The chart
+creates a separate Role and RoleBinding in `istio-system` so the operator can
+manage HTTP 307 redirects at the shared gateway. The gateway namespace must
+already exist. If you do not use a shared Istio gateway, set
+`istio.rbac.create: false` before installing or upgrading.
+
+For a release installed with `-n sn-example`, the following values make the
+default behavior explicit.
 
 ```yaml
-watchNamespaces: "pulsar"
+watchNamespaces: "sn-example"
 istio:
   namespace: istio-system
   rbac:
@@ -60,9 +64,14 @@ istio:
     manageMetricsPolicies: false
 ```
 
-`istio.rbac.create` defaults to `false`. Enabling it sets `ISTIO_NAMESPACE`
-on the manager. Remove any duplicate entry from `env`. The chart creates a
-Role and RoleBinding in the gateway namespace for the operator ServiceAccount.
+`watchNamespaces: null` uses the Helm release namespace or the chart's
+`namespace` override. To watch several workload namespaces, supply a
+comma-separated string. An explicit `watchNamespaces: ""` enables cluster-wide
+access with a manager ClusterRole and ClusterRoleBinding.
+
+`istio.rbac.create` defaults to `true` and sets `ISTIO_NAMESPACE` on the
+manager. Remove any duplicate entry from `env`. Set `istio.namespace` if your
+gateway runs in a different namespace.
 If you use an existing account, set `serviceAccount.name` explicitly.
 
 | Resource | Access | Purpose |
@@ -86,11 +95,12 @@ AuthorizationPolicies and RequestAuthentications directly from the Kubernetes
 API when the gateway namespace is outside the watch scope. The operator
 cache stays scoped to the watched namespaces and the installation namespace.
 
-When upgrading from v0.22.5, remove the gateway namespace from
-`watchNamespaces` and enable `istio.rbac.create` in the same Helm upgrade.
-If you set `image.manager.tag`, update it to v0.22.7 or remove the override
-to use the chart default. Keeping the gateway in `watchNamespaces` grants
-the full manager Role there, including access to Secrets.
+**Upgrading an existing release.** Review saved values before upgrading.
+To adopt the example, replace an empty string or a list that includes the
+gateway with the workload namespace and set `istio.rbac.create: true` in
+the same upgrade. To retain cluster-wide access, set `watchNamespaces: ""`
+explicitly. If you set `image.manager.tag`, update it to v0.22.8 or remove
+the override to use the chart default.
 
 After installation, verify access with the actual operator identity. With
 the example settings, the expected answers are `yes`, `yes`, and `no` if

@@ -20,12 +20,28 @@ reject() {
 
 scoped=(--set watchNamespaces=pulsar)
 enabled=(--set istio.rbac.create=true)
-render "${scoped[@]}" | jq -e '
+
+# The Deployment and both manager RBAC resources must use the same namespace.
+checkDefaultScope() {
+  local namespace=$1
+  shift
+  render "$@" | jq -e --arg ns "$namespace" '
+    [.[] | select(.kind=="Deployment")][0] as $deploy |
+    $deploy.metadata.namespace==$ns and
+    ([$deploy.spec.template.spec.containers[0].args[] | select(startswith("--watch-namespace="))]==["--watch-namespace="+$ns]) and
+    ([.[] | select(.metadata.name | contains("-manager-cluster-role")) | [.kind,.metadata.namespace]]==[["Role",$ns]]) and
+    ([.[] | select(.metadata.name | contains("-manager-rolebinding")) | [.kind,.metadata.namespace]]==[["RoleBinding",$ns]]) and
+    ([.[] | select(.metadata.namespace=="istio-system") | .kind] | sort)==["Role","RoleBinding"]' >/dev/null
+}
+checkDefaultScope operators
+checkDefaultScope tenant --set namespace=tenant
+
+render --set istio.rbac.create=false | jq -e '
   all(.[]; .metadata.namespace != "istio-system") and
   all(.[] | select(.kind=="Deployment").spec.template.spec.containers[].env[];
       .name != "ISTIO_NAMESPACE")' >/dev/null
 
-render "${scoped[@]}" "${enabled[@]}" | jq -e '
+render "${scoped[@]}" | jq -e '
   [.[] | select(.metadata.namespace=="istio-system")] as $extra |
   ($extra | length)==2 and
   ([.[] | select(.kind=="Deployment")][0].spec.template.spec as $pod |
@@ -58,10 +74,16 @@ noExtraRole() {
     all(.[] | select(.kind=="Role" or .kind=="RoleBinding");
         .metadata.name | endswith("-istio") | not)' >/dev/null
 }
-noExtraRole
+render --set-string watchNamespaces= | jq -e '
+  any(.[]; .kind=="ClusterRole" and (.metadata.name | endswith("-manager-cluster-role"))) and
+  any(.[]; .kind=="ClusterRoleBinding" and (.metadata.name | endswith("-manager-rolebinding"))) and
+  all(.[]; .metadata.namespace != "istio-system") and
+  all(.[] | select(.kind=="Deployment").spec.template.spec.containers[0].args[];
+      startswith("--watch-namespace=") | not)' >/dev/null
 noExtraRole --set 'watchNamespaces=pulsar\,istio-system'
 noExtraRole "${scoped[@]}" --set namespace=istio-system
 
+reject 'watchNamespaces must be a comma-separated string or null' --set watchNamespaces=false
 reject 'istio.namespace is required' "${enabled[@]}" --set istio.namespace=
 reject 'valid Kubernetes namespace' "${enabled[@]}" --set istio.namespace=Bad.Name
 reject 'istio.rbac.create must be a boolean' --set-string istio.rbac.create=false
