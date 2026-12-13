@@ -3,10 +3,7 @@
 {{- end }}
 {{- $images := dict "sn-console" .Values.image "private-cloud-api-server" .Values.standalone.apiServerImage }}
 {{- range $name, $image := $images }}
-  {{- $allowed := list (printf "docker.io/streamnative/%s" $name) }}
-  {{- if eq $name "private-cloud-api-server" }}
-    {{- $allowed = append $allowed "docker.io/snstage/private-cloud-api-server" }}
-  {{- end }}
+  {{- $allowed := list (printf "docker.io/streamnative/%s" $name) (printf "docker.io/snstage/%s" $name) }}
   {{- $repo := regexReplaceAll "@sha256:[a-f0-9]{64}$" $image "" }}
   {{- $mirrored := and $.Values.imageMirror
         (hasPrefix (printf "%s/" $.Values.imageMirror) $repo)
