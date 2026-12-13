@@ -176,21 +176,30 @@ the PulsarBroker. The API server and route controller use it for inventory
 and routing. For a standalone broker without a Cloud parent, an absent or
 empty annotation selects the PulsarBroker resource's `metadata.uid`.
 
-- **If the operator supports UID fallback**, you can omit the annotation.
-  The operator uses the same Kubernetes UID for OIDC and RBAC synchronization.
-- **If the operator requires the annotation** (for example, v0.22.7), set it
-  in the broker manifest. For a new cluster, generate a unique lowercase UUID once.
-  For an existing native broker already using its Kubernetes UID for routing,
-  set the annotation to that UID to keep the route unchanged.
+- **sn-operator v0.22.8 and later** use the same fallback for OIDC and RBAC
+  synchronization when the annotation is absent or empty.
+- **sn-operator v0.22.7 and earlier** (including v0.21.x) require an explicit
+  annotation. A route can work while permissions fail to sync.
 
-Check the installed operator build before relying on fallback. Recreating
-an unannotated PulsarBroker changes its Kubernetes UID and route path.
-Restarting a broker Pod preserves the PulsarBroker UID.
+For a new cluster, generate a unique lowercase UUID once with
+`uuidgen | tr '[:upper:]' '[:lower:]'` and save it in the broker manifest.
+
+If the broker already uses the fallback, read the PulsarBroker UID after the
+first install. Set `NAMESPACE` and `BROKER` to the resource namespace and name.
+
+```sh
+kubectl -n "$NAMESPACE" get pulsarbroker "$BROKER" -o jsonpath='{.metadata.uid}'
+```
+
+Copy the result into the annotation in the source manifest.
+Keep the same value on upgrades and restores. Recreating an unannotated
+PulsarBroker changes its UID and route path. Restarting a Pod does not.
 
 Verify that the workload route contains `/pulsar-admin/<org>/pulsarcluster-<uid>`.
 For the OIDCProvider, IdentityPool, Role and RoleBinding, check that
 `status.syncedClusters[<uid>]` equals each object's `metadata.generation`.
-A cluster can appear in inventory before these permissions take effect.
+If a generation is missing or stale, find the broker by namespace and
+name in `status.failedClusters[]` and check its `reason`.
 
 ### Optional Kafka Admin and Schema Registry routes
 
