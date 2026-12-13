@@ -22,9 +22,9 @@ Follow our [Quick Start](https://docs.streamnative.io/private/private-cloud-quic
 ### StreamNative Console
 
 Use the [sn-console Helm chart](charts/sn-console/README.md) to deploy Console,
-the Private Cloud API Server and the workload route controller. The chart
-includes its own Console deployment. Skip the legacy `console/console.yaml`
-example when using this chart.
+the Private Cloud API Server and the workload route controller. If you already
+run an operator-managed Console, review the
+[migration steps](charts/sn-console/README.md#verify-and-upgrade) before switching traffic.
 
 ### Releasing the sn-operator chart
 
