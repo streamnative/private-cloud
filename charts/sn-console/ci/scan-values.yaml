@@ -3,14 +3,14 @@
 # Pin both images to the digests this chart version is released with: the release candidates
 # (docker.io/snstage) for an sn-console-X.Y.Z-rc.N, the final images (docker.io/streamnative) for the
 # last candidate before sn-console-X.Y.Z, which is tagged on that candidate's commit.
-image: docker.io/snstage/sn-console@sha256:7daad81d8fb84db1fd5f93b00248e84aeaaf860626dea9c97817d39f67fc35e1 # pc-2.0.0-rc.0
+image: docker.io/streamnative/sn-console@sha256:95a87f3ce0afb97ea90b38573a060bbc5e7fe9ad9b6f0c402c550572eee449c9 # pc-2.0.0
 authUrl: https://console.example.org
 auth0:
   issuer: https://tenant.example.org/
   clientId: example-console
 standalone:
   org: example
-  apiServerImage: docker.io/snstage/private-cloud-api-server@sha256:f25f346f9200d01d801db4a6da9f1a0fae17ff2f8284bdbd22166ec29b885abf # v0.1.0-rc.0
+  apiServerImage: docker.io/streamnative/private-cloud-api-server@sha256:d0ea721b2aa403576bff82da1ed53ee056b7b762ec23135938e7acbe4db9b4cf # v0.1.0
 workloadApiBaseUrl: https://proxy.example.org
 workloadProxy:
   gateway:
