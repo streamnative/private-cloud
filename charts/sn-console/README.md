@@ -145,10 +145,30 @@ destinations from workload inventory.
 The API server and controller include all Pulsar clusters in
 `standalone.namespaces`. An empty list selects the release namespace. Keep
 cluster names unique within the organization. The controller omits conflicting
-routes and logs their owners. Confirm each broker has its stable
-`cloud.streamnative.io/pulsar-cluster-uid` annotation for operator-managed
-OIDC and RBAC synchronization. A native broker's Kubernetes UID is a fallback
-for inventory and routing only.
+routes and logs their owners.
+
+### Choose the Pulsar cluster UID
+
+Keep any nonempty `cloud.streamnative.io/pulsar-cluster-uid` annotation on
+the PulsarBroker. The API server and route controller use it for inventory
+and routing. For a standalone broker without a Cloud parent, an absent or
+empty annotation selects the PulsarBroker resource's `metadata.uid`.
+
+- **If the operator supports UID fallback**, you can omit the annotation.
+  The operator uses the same Kubernetes UID for OIDC and RBAC synchronization.
+- **If the operator requires the annotation** (for example, v0.22.7), set it
+  in the broker manifest. For a new cluster, generate a unique lowercase UUID once.
+  For an existing native broker already using its Kubernetes UID for routing,
+  set the annotation to that UID to keep the route unchanged.
+
+Check the installed operator build before relying on fallback. Recreating
+an unannotated PulsarBroker changes its Kubernetes UID and route path.
+Restarting a broker Pod preserves the PulsarBroker UID.
+
+Verify that the workload route contains `/pulsar-admin/<org>/pulsarcluster-<uid>`.
+For the OIDCProvider, IdentityPool, Role and RoleBinding, check that
+`status.syncedClusters[<uid>]` equals each object's `metadata.generation`.
+A cluster can appear in inventory before these permissions take effect.
 
 ### Optional Kafka Admin and Schema Registry routes
 
