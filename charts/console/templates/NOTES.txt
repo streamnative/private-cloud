@@ -1,11 +1,11 @@
-Private Cloud API Server workload namespaces: {{ include "sn-console.privateApiNamespaces" . | fromJsonArray | join ", " }}
+Private Cloud API Server workload namespaces: {{ include "console.privateApiNamespaces" . | fromJsonArray | join ", " }}
 Verify cloud.streamnative.io/pulsar-cluster-uid on every broker. Native brokers
 without it use their Kubernetes UID for inventory and routing only. The operator
 needs the annotation for OIDC and RBAC sync.
 {{- if .Values.workloadProxy.manageRoutes }}
 Check the route controller logs and its VirtualService after synchronization:
-kubectl -n {{ .Release.Namespace }} logs deployment/{{ include "sn-console.routeName" . }}
-kubectl -n {{ .Values.workloadProxy.gateway.namespace }} get virtualservice {{ include "sn-console.routeName" . }}
+kubectl -n {{ .Release.Namespace }} logs deployment/{{ include "console.routeName" . }}
+kubectl -n {{ .Values.workloadProxy.gateway.namespace }} get virtualservice {{ include "console.routeName" . }}
 No VirtualService is created until a matching workload and Service are available.
 {{- if not .Values.workloadProxy.jwtIssuerHosts }}
 Kafka Admin and Schema Registry discovery require workloadProxy.jwtIssuerHosts.

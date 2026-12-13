@@ -1,12 +1,12 @@
-{{- define "sn-console.routeName" -}}
+{{- define "console.routeName" -}}
 {{- printf "%s-routes-%s" (.Release.Name | trunc 34 | trimSuffix "-") (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 12) -}}
 {{- end -}}
 
-{{- define "sn-console.routeController" -}}
-{{- $name := include "sn-console.routeName" . }}
+{{- define "console.routeController" -}}
+{{- $name := include "console.routeName" . }}
 {{- $ns := .proxy.gateway.namespace }}
 {{- $config := dict
-      "host" (include "sn-console.proxyHost" .)
+      "host" (include "console.proxyHost" .)
       "gateway" .proxy.gateway.name
       "clusterDomain" .Values.clusterDomain
       "jwtIssuerHosts" .proxy.jwtIssuerHosts

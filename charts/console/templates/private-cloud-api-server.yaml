@@ -1,6 +1,6 @@
 {{- $api := .Values.standalone }}
-{{- $name := include "sn-console.privateApiName" . }}
-{{- $namespaces := include "sn-console.privateApiNamespaces" . | fromJsonArray }}
+{{- $name := include "console.privateApiName" . }}
+{{- $namespaces := include "console.privateApiNamespaces" . | fromJsonArray }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:

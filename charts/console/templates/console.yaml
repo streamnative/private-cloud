@@ -41,9 +41,9 @@ spec:
             - name: AUTH0_CLIENT_ID
               value: {{ required "Set auth0.clientId to the Auth0 application client ID" .Values.auth0.clientId | quote }}
             - name: AUTH0_AUDIENCE
-              value: {{ include "sn-console.auth0Audience" . | quote }}
+              value: {{ include "console.auth0Audience" . | quote }}
             - name: CLOUD_API_BASE_URL
-              value: {{ include "sn-console.cloudApiBaseUrl" . | quote }}
+              value: {{ include "console.cloudApiBaseUrl" . | quote }}
             - name: CLOUD_API_WORKLOAD_BASE_URL
               value: {{ required "Set workloadApiBaseUrl" .Values.workloadApiBaseUrl | quote }}
             - name: AUTH_SECRET

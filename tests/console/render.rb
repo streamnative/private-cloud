@@ -7,7 +7,7 @@ require "open3"
 require "yaml"
 
 class ConsoleChartTest < Minitest::Test
-  CHART = File.expand_path("../../charts/sn-console", __dir__)
+  CHART = File.expand_path("../../charts/console", __dir__)
   def setup
     @values = YAML.safe_load_file(File.join(__dir__, "values.yaml"))
     @proxy = @values.fetch("workloadProxy")
