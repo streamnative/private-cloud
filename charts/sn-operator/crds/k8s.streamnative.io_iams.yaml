@@ -1,0 +1,423 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.16.5
+  name: iams.k8s.streamnative.io
+spec:
+  group: k8s.streamnative.io
+  names:
+    categories:
+    - pulsar
+    kind: IAM
+    listKind: IAMList
+    plural: iams
+    singular: iam
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.readyReplicas
+      name: Replicas
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              autoscaling:
+                properties:
+                  maxReplicas:
+                    default: 10
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  minReplicas:
+                    default: 2
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  targetCPUUtilizationPercentage:
+                    default: 70
+                    format: int32
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                type: object
+              config:
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              image:
+                type: string
+              imagePullPolicy:
+                type: string
+              istio:
+                properties:
+                  authRules:
+                    items:
+                      properties:
+                        fromSource:
+                          items:
+                            properties:
+                              principals:
+                                items:
+                                  type: string
+                                type: array
+                            type: object
+                          type: array
+                        toOperation:
+                          items:
+                            properties:
+                              ports:
+                                items:
+                                  type: string
+                                type: array
+                            type: object
+                          type: array
+                      type: object
+                    type: array
+                  dataplaneMode:
+                    default: sidecar
+                    enum:
+                    - sidecar
+                    - ambient
+                    type: string
+                  enabled:
+                    type: boolean
+                  gateway:
+                    properties:
+                      advertisedDomain:
+                        type: string
+                      create:
+                        type: boolean
+                      gateways:
+                        items:
+                          type: string
+                        nullable: true
+                        type: array
+                      key:
+                        default: istio-generatedid
+                        type: string
+                      listenerName:
+                        maxLength: 63
+                        pattern: ^[a-z0-9]([a-z0-9_]*[a-z0-9])?$
+                        type: string
+                      route:
+                        properties:
+                          topologyAware:
+                            properties:
+                              key:
+                                type: string
+                              selector:
+                                additionalProperties:
+                                  type: string
+                                type: object
+                              subDomain:
+                                type: string
+                            required:
+                            - key
+                            type: object
+                          useWildcardDNS:
+                            type: boolean
+                        type: object
+                      selector:
+                        additionalProperties:
+                          type: string
+                        nullable: true
+                        type: object
+                      tls:
+                        properties:
+                          certSecretName:
+                            type: string
+                          mode:
+                            type: string
+                          subjectAltNames:
+                            items:
+                              type: string
+                            type: array
+                          trustCertsEnabled:
+                            type: boolean
+                        type: object
+                    type: object
+                  gateways:
+                    items:
+                      properties:
+                        advertisedDomain:
+                          type: string
+                        create:
+                          type: boolean
+                        gateways:
+                          items:
+                            type: string
+                          nullable: true
+                          type: array
+                        key:
+                          default: istio-generatedid
+                          type: string
+                        listenerName:
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([a-z0-9_]*[a-z0-9])?$
+                          type: string
+                        route:
+                          properties:
+                            topologyAware:
+                              properties:
+                                key:
+                                  type: string
+                                selector:
+                                  additionalProperties:
+                                    type: string
+                                  type: object
+                                subDomain:
+                                  type: string
+                              required:
+                              - key
+                              type: object
+                            useWildcardDNS:
+                              type: boolean
+                          type: object
+                        selector:
+                          additionalProperties:
+                            type: string
+                          nullable: true
+                          type: object
+                        tls:
+                          properties:
+                            certSecretName:
+                              type: string
+                            mode:
+                              type: string
+                            subjectAltNames:
+                              items:
+                                type: string
+                              type: array
+                            trustCertsEnabled:
+                              type: boolean
+                          type: object
+                      type: object
+                    maxItems: 10
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - key
+                    x-kubernetes-list-type: map
+                  mtls:
+                    properties:
+                      mode:
+                        default: strict
+                        type: string
+                    type: object
+                  resilience:
+                    properties:
+                      outlierDetection:
+                        properties:
+                          baseEjectionTime:
+                            type: string
+                          consecutiveGatewayErrors:
+                            format: int32
+                            minimum: 1
+                            type: integer
+                          disabled:
+                            type: boolean
+                          interval:
+                            type: string
+                          maxEjectionPercent:
+                            format: int32
+                            maximum: 100
+                            minimum: 0
+                            type: integer
+                        type: object
+                      retries:
+                        properties:
+                          attempts:
+                            format: int32
+                            minimum: 0
+                            type: integer
+                          disabled:
+                            default: true
+                            type: boolean
+                          perTryTimeout:
+                            type: string
+                          retryOn:
+                            type: string
+                        type: object
+                    type: object
+                  revision:
+                    default: default
+                    type: string
+                  trustDomain:
+                    type: string
+                type: object
+              pod:
+                properties:
+                  imagePullSecrets:
+                    items:
+                      properties:
+                        name:
+                          default: ""
+                          type: string
+                      type: object
+                      x-kubernetes-map-type: atomic
+                    type: array
+                  labels:
+                    additionalProperties:
+                      type: string
+                    nullable: true
+                    type: object
+                  nodeSelector:
+                    additionalProperties:
+                      type: string
+                    nullable: true
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  resources:
+                    properties:
+                      claims:
+                        items:
+                          properties:
+                            name:
+                              type: string
+                            request:
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        type: object
+                    type: object
+                  tolerations:
+                    items:
+                      properties:
+                        effect:
+                          type: string
+                        key:
+                          type: string
+                        operator:
+                          type: string
+                        tolerationSeconds:
+                          format: int64
+                          type: integer
+                        value:
+                          type: string
+                      type: object
+                    nullable: true
+                    type: array
+                type: object
+              replicas:
+                format: int32
+                minimum: 0
+                type: integer
+              verticalAutoscaling:
+                properties:
+                  enabled:
+                    type: boolean
+                  maxMemory:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  minMemory:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  updateMode:
+                    enum:
+                    - Recreate
+                    - Initial
+                    - "Off"
+                    type: string
+                type: object
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              endpoints:
+                properties:
+                  grpc:
+                    type: string
+                  http:
+                    type: string
+                type: object
+              observedGeneration:
+                format: int64
+                type: integer
+              readyReplicas:
+                format: int32
+                type: integer
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

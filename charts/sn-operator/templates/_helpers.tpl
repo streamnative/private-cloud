@@ -68,6 +68,17 @@ Expand to the namespace pulsar installs into.
 {{- default .Release.Namespace .Values.namespace -}}
 {{- end -}}
 
+{{/* Only an explicit empty string selects cluster-wide manager access. */}}
+{{- define "sn-operator.watchNamespaces" -}}
+{{- if eq .Values.watchNamespaces nil -}}
+{{- include "sn-operator.namespace" . -}}
+{{- else if kindIs "string" .Values.watchNamespaces -}}
+{{- .Values.watchNamespaces -}}
+{{- else -}}
+{{- fail "watchNamespaces must be a comma-separated string or null" -}}
+{{- end -}}
+{{- end -}}
+
 
 {{/*
 Create the name of cluster role manager to use
@@ -82,3 +93,10 @@ Create the name of role manager to use
 {{- define "sn-operator.roleLeaderElectionName" -}}
 {{- printf "%s-%s" (include "sn-operator.fullname" .) "leader-election-role" -}}
 {{- end -}}
+
+{{/*
+Name of the ConfigMap containing the broker admin token file mapping.
+*/}}
+{{- define "sn-operator.brokerAdminTokenConfigName" -}}
+{{- printf "%s-broker-admin-token-files" (include "sn-operator.fullname" .) -}}
+{{- end }}

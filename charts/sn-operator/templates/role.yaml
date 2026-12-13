@@ -1,12 +1,7 @@
-{{- if .Values.watchNamespaces }}
-{{- $namespaces := list }}
+{{- $watchNamespaces := include "sn-operator.watchNamespaces" . }}
+{{- if $watchNamespaces }}
 {{- $installNamespace := include "sn-operator.namespace" . }}
-{{- range $namespace := split "," .Values.watchNamespaces }}
-{{- if ne $namespace $installNamespace }}
-  {{- $namespaces = append $namespaces $namespace }}
-{{- end }}
-{{- end }}
-{{- range $namespace := append $namespaces (include "sn-operator.namespace" .) }}
+{{- range $namespace := uniq (append (splitList "," $watchNamespaces) $installNamespace) }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

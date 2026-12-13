@@ -935,7 +935,25 @@ spec:
                         required:
                         - certSecretName
                         type: object
+                      serviceAccountToken:
+                        properties:
+                          audience:
+                            minLength: 1
+                            type: string
+                          expirationSeconds:
+                            default: 3600
+                            format: int64
+                            minimum: 600
+                            type: integer
+                        required:
+                        - audience
+                        type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: serviceAccountToken cannot be combined with another
+                        client authentication method
+                      rule: '!has(self.serviceAccountToken) || (!has(self.jwt) &&
+                        !has(self.generic) && !has(self.mtls))'
                   clusterName:
                     type: string
                   custom:

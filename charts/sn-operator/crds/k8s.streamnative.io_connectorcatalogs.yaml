@@ -49,6 +49,20 @@ spec:
                       type: string
                     name:
                       type: string
+                    runtimeCapabilities:
+                      items:
+                        properties:
+                          protocols:
+                            items:
+                              type: string
+                            type: array
+                            x-kubernetes-list-type: set
+                          type:
+                            type: string
+                        required:
+                        - type
+                        type: object
+                      type: array
                     sinkClass:
                       type: string
                     sinkConfigClass:

@@ -351,6 +351,57 @@ spec:
                     type: object
                   compactionScheduler:
                     properties:
+                      catalogCredentialSecret:
+                        type: string
+                      clientAuth:
+                        properties:
+                          generic:
+                            properties:
+                              authParams:
+                                type: string
+                              authPlugin:
+                                type: string
+                              custom:
+                                additionalProperties:
+                                  type: string
+                                type: object
+                            required:
+                            - authParams
+                            - authPlugin
+                            type: object
+                          jwt:
+                            properties:
+                              secret:
+                                type: string
+                              token:
+                                type: string
+                            type: object
+                          mtls:
+                            properties:
+                              certSecretName:
+                                type: string
+                            required:
+                            - certSecretName
+                            type: object
+                          serviceAccountToken:
+                            properties:
+                              audience:
+                                minLength: 1
+                                type: string
+                              expirationSeconds:
+                                default: 3600
+                                format: int64
+                                minimum: 600
+                                type: integer
+                            required:
+                            - audience
+                            type: object
+                        type: object
+                        x-kubernetes-validations:
+                        - message: serviceAccountToken cannot be combined with another
+                            client authentication method
+                          rule: '!has(self.serviceAccountToken) || (!has(self.jwt)
+                            && !has(self.generic) && !has(self.mtls))'
                       config:
                         properties:
                           backendStorageType:

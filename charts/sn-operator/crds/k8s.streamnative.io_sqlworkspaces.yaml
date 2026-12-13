@@ -2430,6 +2430,14 @@ spec:
                         maxLength: 2048
                         minLength: 1
                         type: string
+                      gcs:
+                        properties:
+                          bucket:
+                            minLength: 1
+                            type: string
+                        required:
+                        - bucket
+                        type: object
                       memory:
                         type: boolean
                       s3:
@@ -2470,6 +2478,10 @@ spec:
                         - region
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: gcs must be the only active state store
+                      rule: '!has(self.gcs) || (!has(self.s3) && !(has(self.memory)
+                        && self.memory))'
                 required:
                 - metaStore
                 - stateStore
