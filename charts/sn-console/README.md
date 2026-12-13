@@ -9,10 +9,18 @@ in your Kubernetes cluster. It does not require access to a hosted Cloud API.
 | Private Cloud API Server | Reports inventory, membership and permissions from the selected namespaces. Only the Console needs access to its ClusterIP Service. |
 | Route controller | Watches workloads and Services and maintains one Istio VirtualService for the workload proxy. Runs separately from the API server using the same image. |
 
-The Helm chart is named `console`. The UI image is `docker.io/streamnative/sn-console`.
 The chart is in preview. Use the local chart directory from this repository.
 Supply verified image digests in your site values. The chart has no default
 release images yet.
+
+### Existing sn-console installations
+
+The [earlier sn-console chart](https://github.com/streamnative/charts/tree/sn-console-1.13.0/charts/sn-console)
+deploys `streamnative/private-cloud-console`. This chart deploys
+`streamnative/sn-console` with a different configuration and authentication
+model. For a migration from the earlier chart, use a separate Helm release
+and distinct hostnames. Verify sign-in and workload permissions before
+switching traffic. Do not reuse the old values or upgrade that release in place.
 
 ## Before you install
 
@@ -91,9 +99,9 @@ Run these commands from the repository root. Helm and Argo CD can render the
 chart offline. Workloads are discovered after deployment.
 
 ```sh
-helm lint charts/console --strict -f site.yaml
-helm template console charts/console -n console -f site.yaml
-helm upgrade --install console charts/console -n console -f site.yaml --wait
+helm lint charts/sn-console --strict -f site.yaml
+helm template sn-console charts/sn-console -n console -f site.yaml
+helm upgrade --install sn-console charts/sn-console -n console -f site.yaml --wait
 kubectl -n console get deployments
 ```
 

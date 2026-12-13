@@ -11,10 +11,10 @@ metadata:
   {{- end }}
 spec:
   selector:
-    {{- include "console.gatewaySelector" $ | nindent 4 }}
+    {{- include "sn-console.gatewaySelector" $ | nindent 4 }}
   servers:
     - hosts:
-        - {{ include "console.proxyHost" . | quote }}
+        - {{ include "sn-console.proxyHost" . | quote }}
       port:
         name: https-console-proxy
         number: 443

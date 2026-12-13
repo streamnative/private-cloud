@@ -4,11 +4,11 @@
   {{- if $proxy.routeAdmissionPolicy }}{{ fail "routeAdmissionPolicy requires a managed route controller" }}{{ end }}
   {{- if $proxy.gateway.create }}{{ fail "Gateway creation requires workloadProxy.manageRoutes" }}{{ end }}
 {{- else }}
-{{- $_ := include "console.proxyGateway" . }}
+{{- $_ := include "sn-console.proxyGateway" . }}
 {{- if not (regexMatch "^https://[a-z0-9.-]+/?$" .Values.workloadApiBaseUrl) }}
   {{- fail "Managed routes need an HTTPS workloadApiBaseUrl without a path or explicit port" }}
 {{- end }}
-{{- $scopes := include "console.scopes" . | fromJsonArray }}
+{{- $scopes := include "sn-console.scopes" . | fromJsonArray }}
 {{- $paths := dict }}
 {{- range $scope := $scopes }}
   {{- if $scope.kafkaAdmin }}{{ $_ := set $paths (printf "/kafka-admin/%s" $scope.org) true }}{{ end }}
@@ -16,8 +16,8 @@
 {{- end }}
 {{- $ctx := merge (dict "proxy" $proxy "scopes" $scopes "jwtPaths" $paths) . }}
 {{- if $paths }}
-{{ include "console.kafkaJWT" $ctx }}
+{{ include "sn-console.kafkaJWT" $ctx }}
 ---
 {{ end }}
-{{ include "console.routeController" $ctx }}
+{{ include "sn-console.routeController" $ctx }}
 {{- end }}

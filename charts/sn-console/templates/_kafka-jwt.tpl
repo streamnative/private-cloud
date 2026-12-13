@@ -1,6 +1,6 @@
-{{- define "console.kafkaJWT" -}}
+{{- define "sn-console.kafkaJWT" -}}
 {{- $proxy := .proxy }}
-{{- $prefix := include "console.proxyName" . }}
+{{- $prefix := include "sn-console.proxyName" . }}
 apiVersion: networking.istio.io/v1alpha3
 kind: EnvoyFilter
 metadata:
@@ -9,7 +9,7 @@ metadata:
 spec:
   workloadSelector:
     labels:
-      {{- include "console.gatewaySelector" $ | nindent 6 }}
+      {{- include "sn-console.gatewaySelector" $ | nindent 6 }}
   configPatches:
     {{- range $provider, $host := $proxy.jwtIssuerHosts }}
     - applyTo: CLUSTER
@@ -50,7 +50,7 @@ spec:
         context: GATEWAY
         listener:
           filterChain:
-            sni: {{ include "console.proxyHost" . | quote }}
+            sni: {{ include "sn-console.proxyHost" . | quote }}
             filter:
               name: envoy.filters.network.http_connection_manager
               subFilter:
@@ -65,7 +65,7 @@ spec:
               {{- range $provider, $host := $proxy.jwtIssuerHosts }}
               {{ $provider | quote }}:
                 issuer: https://{{ $host }}/
-                audiences: {{ list (include "console.auth0Audience" $) | toJson }}
+                audiences: {{ list (include "sn-console.auth0Audience" $) | toJson }}
                 remote_jwks:
                   http_uri:
                     uri: https://{{ $host }}/.well-known/jwks.json

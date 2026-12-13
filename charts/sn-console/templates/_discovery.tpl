@@ -1,8 +1,8 @@
 {{/* Pulsar routes and API inventory always cover the same namespaces. */}}
-{{- define "console.scopes" -}}
+{{- define "sn-console.scopes" -}}
 {{- $proxy := .Values.workloadProxy -}}
 {{- $org := .Values.standalone.org -}}
-{{- $namespaces := include "console.privateApiNamespaces" . | fromJsonArray -}}
+{{- $namespaces := include "sn-console.privateApiNamespaces" . | fromJsonArray -}}
 {{- $inputs := dict -}}
 {{- range $input := $proxy.discovery -}}
   {{- if not (has $input.namespace $namespaces) }}{{ fail "Discovery namespace must be in standalone.namespaces" }}{{ end -}}

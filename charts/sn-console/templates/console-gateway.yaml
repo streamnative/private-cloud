@@ -9,7 +9,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   selector:
-    {{- include "console.gatewaySelector" $ | nindent 4 }}
+    {{- include "sn-console.gatewaySelector" $ | nindent 4 }}
   servers:
     - port:
         name: https-customer-console
