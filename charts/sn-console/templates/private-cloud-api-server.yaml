@@ -1,0 +1,112 @@
+{{- $api := .Values.standalone }}
+{{- $name := include "sn-console.privateApiName" . }}
+{{- $namespaces := include "sn-console.privateApiNamespaces" . | fromJsonArray }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+    spec:
+      serviceAccountName: {{ $name }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+      containers:
+        - name: private-cloud-api-server
+          image: {{ required "Set standalone.apiServerImage to a published Private Cloud API Server digest" $api.apiServerImage | quote }}
+          args:
+            - {{ printf "-org=%s" $api.org | quote }}
+            - {{ printf "-instance=%s" $api.instance | quote }}
+            - {{ printf "-namespaces=%s" (join "," $namespaces) | quote }}
+          env:
+            - name: AUTH0_ISSUER
+              value: {{ .Values.auth0.issuer | quote }}
+            - name: AUTH0_CLIENT_ID
+              value: {{ .Values.auth0.clientId | quote }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml $api.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- /* Workload namespaces may be shared by releases in different Console namespaces. */}}
+{{- $reader := printf "%s-%s" ($name | trunc 50 | trimSuffix "-") (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 12) }}
+{{- range $namespace := $namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $reader }}
+  namespace: {{ $namespace | quote }}
+rules:
+  - apiGroups: ["pulsar.streamnative.io"]
+    resources: ["pulsarbrokers"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["k8s.streamnative.io"]
+    resources: ["oidcproviders", "identitypools", "rolebindings", "roles"]
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $reader }}
+  namespace: {{ $namespace | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $reader }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $.Release.Namespace | quote }}
+{{- end }}

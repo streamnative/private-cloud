@@ -19,6 +19,13 @@ Before installing StreamNative Private Cloud, you need to import a valid license
 
 Follow our [Quick Start](https://docs.streamnative.io/private/private-cloud-quickstart) guide to quickly provision and manage Pulsar clusters with the StreamNative Private Cloud.
 
+### StreamNative Console
+
+Use the [sn-console Helm chart](charts/sn-console/README.md) to deploy Console,
+the Private Cloud API Server and the workload route controller. The chart
+includes its own Console deployment. Skip the legacy `console/console.yaml`
+example when using this chart.
+
 ### Releasing the sn-operator chart
 
 The `charts/sn-operator` chart is released from tags on `main`, after the sn-operator release it deploys:

@@ -1,0 +1,31 @@
+name: Private Cloud Console chart
+on:
+  pull_request:
+    paths:
+      - charts/sn-console/**
+      - tests/sn-console/**
+      - .github/workflows/sn-console-chart.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        helm: [v3.16.3, v4.3.2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ matrix.helm }}
+      - run: ruby tests/sn-console/render.rb
+      - name: Lint, package and render offline
+        run: |
+          helm lint charts/sn-console --strict -f tests/sn-console/values.yaml
+          helm package charts/sn-console --destination "$RUNNER_TEMP"
+          helm template ui "$RUNNER_TEMP"/sn-console-*.tgz -n console -f tests/sn-console/values.yaml > /dev/null

@@ -1,0 +1,25 @@
+{{- $proxy := .Values.workloadProxy }}
+{{- if and $proxy.manageRoutes $proxy.gateway.create }}
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: {{ $proxy.gateway.name }}
+  namespace: {{ $proxy.gateway.namespace }}
+  {{- with $proxy.gateway.labels }}
+  labels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  selector:
+    {{- include "sn-console.gatewaySelector" $ | nindent 4 }}
+  servers:
+    - hosts:
+        - {{ include "sn-console.proxyHost" . | quote }}
+      port:
+        name: https-console-proxy
+        number: 443
+        protocol: HTTPS
+      tls:
+        credentialName: {{ required "Set workloadProxy.gateway.credentialName" $proxy.gateway.credentialName | quote }}
+        mode: SIMPLE
+{{- end }}

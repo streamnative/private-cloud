@@ -1,0 +1,104 @@
+{{- $authUrl := required "Set authUrl to the Console HTTPS origin" .Values.authUrl -}}
+{{- $authSecret := required "Set authSecretName to the name of the existing Auth Secret" .Values.authSecretName -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name | quote }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: console
+          image: {{ required "Set image to a published sn-console image digest" .Values.image | quote }}
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: CONSOLE_DEPLOYMENT_MODE
+              value: private-cloud
+            - name: AUTH_URL
+              value: {{ $authUrl | quote }}
+            - name: AUTH_TRUST_HOST
+              value: "true"
+            - name: AUTH0_ISSUER
+              value: {{ required "Set auth0.issuer" .Values.auth0.issuer | quote }}
+            - name: AUTH0_CLIENT_ID
+              value: {{ required "Set auth0.clientId to the Auth0 application client ID" .Values.auth0.clientId | quote }}
+            - name: AUTH0_AUDIENCE
+              value: {{ include "sn-console.auth0Audience" . | quote }}
+            - name: CLOUD_API_BASE_URL
+              value: {{ include "sn-console.cloudApiBaseUrl" . | quote }}
+            - name: CLOUD_API_WORKLOAD_BASE_URL
+              value: {{ required "Set workloadApiBaseUrl" .Values.workloadApiBaseUrl | quote }}
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $authSecret | quote }}
+                  key: AUTH_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name | quote }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- if .Values.ingress.enabled }}
+{{- $host := regexReplaceAll ":[0-9]+$" (urlParse $authUrl).host "" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name | quote }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ required "Set ingress.className to the existing private ingress class" .Values.ingress.className | quote }}
+  tls:
+    - hosts:
+        - {{ $host | quote }}
+      secretName: {{ required "Set ingress.tlsSecretName to the Secret that supplies the Console certificate" .Values.ingress.tlsSecretName | quote }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name | quote }}
+                port:
+                  name: http
+{{- end }}
