@@ -1,0 +1,20 @@
+Private Cloud API Server workload namespaces: {{ include "sn-console.privateApiNamespaces" . | fromJsonArray | join ", " }}
+Keep existing cloud.streamnative.io/pulsar-cluster-uid annotations.
+For standalone PulsarBrokers without a Cloud parent, operators with UID
+fallback can sync OIDC and RBAC using metadata.uid when the annotation
+is absent or empty. Older builds such as v0.22.7 require the annotation.
+Check status.syncedClusters using the same UID as the workload route.
+{{- if .Values.workloadProxy.manageRoutes }}
+Check the route controller logs and its VirtualService after synchronization:
+kubectl -n {{ .Release.Namespace }} logs deployment/{{ include "sn-console.routeName" . }}
+kubectl -n {{ .Values.workloadProxy.gateway.namespace }} get virtualservice {{ include "sn-console.routeName" . }}
+No VirtualService is created until a matching workload and Service are available.
+{{- if not .Values.workloadProxy.jwtIssuerHosts }}
+Kafka Admin and Schema Registry discovery require workloadProxy.jwtIssuerHosts.
+{{- end }}
+{{- if not .Values.workloadProxy.routeAdmissionPolicy }}
+WARNING: workloadProxy.routeAdmissionPolicy is disabled.
+RBAC allows this controller to create any VirtualService in gateway namespace {{ .Values.workloadProxy.gateway.namespace }}.
+For shared gateways, enable the chart policy or provide equivalent admission controls.
+{{- end }}
+{{- end }}

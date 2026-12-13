@@ -1,0 +1,35 @@
+{{- if .Values.workloadProxy.routeAdmissionPolicy }}
+{{- $name := include "sn-console.routeName" . }}
+{{- $gateway := include "sn-console.proxyGateway" . }}
+{{- $gw := .Values.workloadProxy.gateway }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["networking.istio.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["virtualservices"]
+  matchConditions:
+    - name: controller-identity
+      expression: "request.userInfo.username == 'system:serviceaccount:{{ .Release.Namespace }}:{{ $name }}'"
+  # Limit which VirtualService this identity may manage. The controller
+  # still selects HTTP paths and destinations from the workload inventory.
+  validations:
+    - expression: "request.namespace == '{{ $gw.namespace }}' && object.metadata.name == '{{ $name }}'"
+      message: The route controller may only write its own VirtualService.
+    - expression: "object.spec.hosts == ['{{ include "sn-console.proxyHost" . }}'] && object.spec.gateways == ['{{ $gateway }}']"
+      message: The VirtualService must use the configured workload host and gateway.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+{{- end }}

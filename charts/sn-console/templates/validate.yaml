@@ -1,0 +1,11 @@
+{{- if and .Values.consoleGateway.enabled .Values.ingress.enabled }}
+  {{- fail "Choose either consoleGateway or ingress for the Console hostname" }}
+{{- end }}
+{{- $images := dict "sn-console" .Values.image "private-cloud-api-server" .Values.standalone.apiServerImage }}
+{{- range $name, $image := $images }}
+  {{- $repository := printf "docker.io/streamnative/%s@sha256:" $name }}
+  {{- $mirrored := and $.Values.imageMirror (hasPrefix (printf "%s/" $.Values.imageMirror) $image) }}
+  {{- if not (or (hasPrefix $repository $image) $mirrored) }}
+    {{- fail (printf "Use docker.io/streamnative/%s pinned by digest or set imageMirror to the exact mirror host and port" $name) }}
+  {{- end }}
+{{- end }}

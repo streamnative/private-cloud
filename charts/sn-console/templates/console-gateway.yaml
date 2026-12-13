@@ -1,0 +1,41 @@
+{{- if .Values.consoleGateway.enabled }}
+{{- $gw := .Values.consoleGateway }}
+{{- $host := regexReplaceAll ":[0-9]+$" (urlParse .Values.authUrl).host "" }}
+{{- if not $gw.existingGateway }}
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    {{- include "sn-console.gatewaySelector" $ | nindent 4 }}
+  servers:
+    - port:
+        name: https-customer-console
+        number: 443
+        protocol: HTTPS
+      hosts:
+        - {{ printf "./%s" $host | quote }}
+      tls:
+        mode: SIMPLE
+        credentialName: {{ required "Set consoleGateway.credentialName" $gw.credentialName | quote }}
+---
+{{- end }}
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  hosts:
+    - {{ $host | quote }}
+  gateways:
+    - {{ default .Release.Name $gw.existingGateway | quote }}
+  http:
+    - route:
+        - destination:
+            host: {{ printf "%s.%s.svc.%s" .Release.Name .Release.Namespace .Values.clusterDomain | quote }}
+            port:
+              number: 80
+{{- end }}

@@ -1,0 +1,17 @@
+# Synthetic render fixture only. These digests do not identify release images.
+image: docker.io/streamnative/sn-console@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+imagePullSecrets:
+  - name: registry
+authUrl: https://console.example.org
+auth0:
+  issuer: https://tenant.example.org/
+  clientId: example-console
+standalone:
+  org: example
+  apiServerImage: docker.io/streamnative/private-cloud-api-server@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  namespaces: [east, west]
+workloadApiBaseUrl: https://proxy.example.org
+workloadProxy:
+  gateway:
+    namespace: mesh
+    name: workloads

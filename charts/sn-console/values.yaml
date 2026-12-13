@@ -1,0 +1,68 @@
+# Pin both release images by digest. See README.md for the repository names.
+image: ""
+# To use a customer mirror, set its exact host[:port] and the full image references.
+imageMirror: ""
+imagePullSecrets: []
+nodeSelector:
+  kubernetes.io/os: linux
+clusterDomain: cluster.local
+replicaCount: 1
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+
+# Public HTTPS origin of Console and an existing Secret with an AUTH_SECRET key.
+authUrl: ""
+authSecretName: customer-console-auth
+auth0:
+  issuer: ""
+  clientId: ""
+
+standalone:
+  # The installation organization also determines the Auth0 audience (urn:sn:cloud:<org>).
+  org: ""
+  instance: default
+  # An empty list selects the release namespace.
+  namespaces: []
+  # One image runs the read-only API and the route controller as separate Deployments.
+  apiServerImage: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# HTTPS origin of the workload proxy, separate from the Console origin.
+workloadApiBaseUrl: ""
+ingress:
+  enabled: false
+  className: ""
+  tlsSecretName: ""
+  annotations: {}
+
+# Select the ingress pods for chart-managed Istio Gateways and JWT filters.
+gatewaySelector: {}
+consoleGateway:
+  enabled: false
+  existingGateway: ""
+  credentialName: ""
+
+workloadProxy:
+  # Set false only when an external proxy provides the workload routes.
+  manageRoutes: true
+  gateway:
+    create: false
+    namespace: ""
+    name: ""
+    credentialName: ""
+    labels: {}
+  # Without admission controls, the writer can create any VirtualService in
+  # the gateway namespace. See README.md before using a shared namespace.
+  routeAdmissionPolicy: false
+  pulsarCorsOrigins: []
+  # All selected namespaces include Pulsar. Configuring JWT issuers also
+  # enables Kafka Admin and Schema Registry unless scopes narrow the selection.
+  discovery: []
+  jwtIssuerHosts: {}
+  ingressNamespace: istio-system
+  namePrefix: ""
