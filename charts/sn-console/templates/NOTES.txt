@@ -1,9 +1,12 @@
 Private Cloud API Server workload namespaces: {{ include "sn-console.privateApiNamespaces" . | fromJsonArray | join ", " }}
 Keep existing cloud.streamnative.io/pulsar-cluster-uid annotations.
-For standalone PulsarBrokers without a Cloud parent, operators with UID
-fallback can sync OIDC and RBAC using metadata.uid when the annotation
-is absent or empty. Older builds such as v0.22.7 require the annotation.
-Check status.syncedClusters using the same UID as the workload route.
+For standalone PulsarBrokers without a Cloud parent, check the operator version.
+- sn-operator v0.22.8 and later use metadata.uid for OIDC and RBAC sync
+  if the annotation is absent or empty. After first install, save that UID
+  as the annotation in the source manifest to preserve the route on restore.
+- v0.22.7 and earlier (including v0.21.x) require an explicit annotation.
+Check status.syncedClusters with the route UID. If sync stalls, inspect the
+broker's reason in status.failedClusters even if the route works.
 {{- if .Values.workloadProxy.manageRoutes }}
 Check the route controller logs and its VirtualService after synchronization:
 kubectl -n {{ .Release.Namespace }} logs deployment/{{ include "sn-console.routeName" . }}
