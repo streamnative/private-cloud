@@ -26,6 +26,7 @@ standalone:
   # An empty list selects the release namespace.
   namespaces: []
   # One image runs the read-only API and the route controller as separate Deployments.
+  # For RC validation, use the verified docker.io/snstage/private-cloud-api-server digest.
   apiServerImage: ""
   resources:
     requests:

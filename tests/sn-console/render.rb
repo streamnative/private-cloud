@@ -211,6 +211,39 @@ class ConsoleChartTest < Minitest::Test
     render(error: "imageMirror")
   end
 
+  def test_candidate_image_is_shared_only_by_the_api_and_controller
+    @api["apiServerImage"] = "docker.io/snstage/private-cloud-api-server@sha256:" + "c" * 64
+    render
+    images = objects("Deployment").flat_map { |d| d.dig("spec", "template", "spec", "containers") }
+                                 .to_h { |c| [c["name"], c["image"]] }
+    assert_equal @values["image"], images.fetch("console")
+    assert_equal @api["apiServerImage"], images.fetch("private-cloud-api-server")
+    assert_equal @api["apiServerImage"], images.fetch("route-controller")
+  end
+
+  def test_candidate_repository_and_digest_are_restricted
+    digest = "@sha256:" + "c" * 64
+    repo = "docker.io/snstage/private-cloud-api-server"
+    @api["apiServerImage"] = repo + ":v0.1.0-rc.0"
+    render(error: "apiServerImage")
+    @api["apiServerImage"] = repo + digest.chop
+    render(error: "apiServerImage")
+    [repo + "-other", repo + "/other", "docker.io/snstage/other"].each do |other|
+      @api["apiServerImage"] = other + digest
+      render(error: "imageMirror")
+    end
+    # A host-level mirror must not widen the staging exception.
+    @values["imageMirror"] = "docker.io"
+    render(error: "imageMirror")
+    @api["apiServerImage"] = repo + digest
+    @values["image"] = "docker.io/snstage/sn-console" + digest
+    render(error: "imageMirror")
+    @values["image"] = repo + digest
+    render(error: "imageMirror")
+    @values.delete("imageMirror")
+    render(error: "imageMirror")
+  end
+
   def test_gateway_and_ingress
     @values["ingress"] = {"enabled"=>true, "className"=>"nginx", "tlsSecretName"=>"ui-tls"}
     render

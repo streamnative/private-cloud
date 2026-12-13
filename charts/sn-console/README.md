@@ -70,6 +70,28 @@ You can keep either deployment during the transition. The v2 chart runs
    digests. For a single architecture set `nodeSelector.kubernetes.io/arch`
    using the literal label key in the YAML map.
 
+## Validate an API server release candidate
+
+For a test installation, override only `standalone.apiServerImage` in your
+site values. Keep the Console UI on `docker.io/streamnative/sn-console`.
+The API server and route controller both use the candidate digest.
+
+```yaml
+standalone:
+  apiServerImage: docker.io/snstage/private-cloud-api-server@sha256:<verified-index-digest>
+```
+
+Verify the candidate's signature with the StreamNative product public key
+and match the signed release tag and digest before installing. The same
+repository also contains unsigned CI snapshots. Helm checks the repository
+and digest format offline and cannot distinguish a signed candidate from
+a snapshot. This override works without setting `imageMirror`. The mirror
+setting cannot enable other repositories under `docker.io/snstage`.
+
+For production, use the verified final digest from
+`docker.io/streamnative/private-cloud-api-server`. The final image is rebuilt
+from the candidate commit and can have a different digest.
+
 ## Install
 
 Save the following as `site.yaml` outside the repository. Replace the digest

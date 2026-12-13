@@ -3,9 +3,15 @@
 {{- end }}
 {{- $images := dict "sn-console" .Values.image "private-cloud-api-server" .Values.standalone.apiServerImage }}
 {{- range $name, $image := $images }}
-  {{- $repository := printf "docker.io/streamnative/%s@sha256:" $name }}
-  {{- $mirrored := and $.Values.imageMirror (hasPrefix (printf "%s/" $.Values.imageMirror) $image) }}
-  {{- if not (or (hasPrefix $repository $image) $mirrored) }}
-    {{- fail (printf "Use docker.io/streamnative/%s pinned by digest or set imageMirror to the exact mirror host and port" $name) }}
+  {{- $allowed := list (printf "docker.io/streamnative/%s" $name) }}
+  {{- if eq $name "private-cloud-api-server" }}
+    {{- $allowed = append $allowed "docker.io/snstage/private-cloud-api-server" }}
+  {{- end }}
+  {{- $repo := regexReplaceAll "@sha256:[a-f0-9]{64}$" $image "" }}
+  {{- $mirrored := and $.Values.imageMirror
+        (hasPrefix (printf "%s/" $.Values.imageMirror) $repo)
+        (not (hasPrefix "docker.io/snstage/" $repo)) }}
+  {{- if or (eq $repo $image) (not (or (has $repo $allowed) $mirrored)) }}
+    {{- fail (printf "Use %s pinned by digest or set imageMirror to the exact mirror host and port" (join " or " $allowed)) }}
   {{- end }}
 {{- end }}
