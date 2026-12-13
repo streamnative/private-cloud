@@ -211,6 +211,44 @@ class ConsoleChartTest < Minitest::Test
     render(error: "imageMirror")
   end
 
+  def test_release_and_candidate_images_can_be_selected_independently
+    ui_rc = "docker.io/snstage/sn-console@sha256:" + "c" * 64
+    api_rc = "docker.io/snstage/private-cloud-api-server@sha256:" + "d" * 64
+    [@values["image"], ui_rc].product([@api["apiServerImage"], api_rc]).each do |ui, api|
+      @values["image"] = ui
+      @api["apiServerImage"] = api
+      render
+      images = objects("Deployment").flat_map { |d| d.dig("spec", "template", "spec", "containers") }
+                                   .to_h { |c| [c["name"], c["image"]] }
+      assert_equal ui, images.fetch("console")
+      assert_equal api, images.fetch("private-cloud-api-server")
+      assert_equal api, images.fetch("route-controller")
+    end
+  end
+
+  def test_candidate_repository_and_digest_are_restricted
+    digest = "@sha256:" + "c" * 64
+    ui = "docker.io/snstage/sn-console"
+    api = "docker.io/snstage/private-cloud-api-server"
+    [[@values, "image", ui, api], [@api, "apiServerImage", api, ui]].each do |values, key, repo, other|
+      original = values.fetch(key)
+      values[key] = repo + ":latest"
+      render(error: key)
+      values[key] = repo + digest.chop
+      render(error: key)
+      [other, repo + "-other", repo + "/other", "docker.io/snstage/other"].each do |invalid|
+        values[key] = invalid + digest
+        render(error: "imageMirror")
+      end
+      # A host-level mirror must not widen the staging exception.
+      @values["imageMirror"] = "docker.io"
+      values[key] = other + digest
+      render(error: "imageMirror")
+      @values.delete("imageMirror")
+      values[key] = original
+    end
+  end
+
   def test_gateway_and_ingress
     @values["ingress"] = {"enabled"=>true, "className"=>"nginx", "tlsSecretName"=>"ui-tls"}
     render

@@ -1,4 +1,5 @@
-# Pin both release images by digest. See README.md for the repository names.
+# Pin images by digest. Use docker.io/streamnative/sn-console for production.
+# For RC validation, use the verified docker.io/snstage/sn-console digest.
 image: ""
 # To use a customer mirror, set its exact host[:port] and the full image references.
 imageMirror: ""
@@ -26,6 +27,7 @@ standalone:
   # An empty list selects the release namespace.
   namespaces: []
   # One image runs the read-only API and the route controller as separate Deployments.
+  # For RC validation, use the verified docker.io/snstage/private-cloud-api-server digest.
   apiServerImage: ""
   resources:
     requests:
