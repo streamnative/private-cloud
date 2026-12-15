@@ -19,6 +19,39 @@ Before installing StreamNative Private Cloud, you need to import a valid license
 
 Follow our [Quick Start](https://docs.streamnative.io/private/private-cloud-quickstart) guide to quickly provision and manage Pulsar clusters with the StreamNative Private Cloud.
 
+### Set default Function Mesh runner images
+
+This setting requires an operator that supports runner image defaults.
+Versions through v0.22.8 ignore these settings.
+
+The chart pins five runner images by version and digest. The default
+images target Linux on AMD64. To use a mirror or another architecture,
+set the corresponding image references in your values file. For example, replace
+the placeholders with the version and digest you verified for your mirror.
+
+```yaml
+defaultFunctionRunnerImages:
+  genericBase: registry.example.com/base:<version>@sha256:<digest>
+  genericPython: registry.example.com/python:<version>@sha256:<digest>
+  genericNode: registry.example.com/node:<version>@sha256:<digest>
+  snJava: registry.example.com/sn-java:<version>@sha256:<digest>
+  agentTrigger: registry.example.com/agent-trigger:<version>@sha256:<digest>
+```
+
+These settings apply to Function Mesh workers with `spec.config.function.mesh`
+configured on a `PulsarBroker` or `PulsarFunctionsWorker`. Each nonempty
+`spec.config.function.functionRunnerImages` entry overrides the corresponding
+chart value. Set an individual chart value to `""` or the entire
+`defaultFunctionRunnerImages` map to `null` to use the operator's built-in
+defaults, which can include floating tags. Standard Java, Go and Python image
+selection stays the same.
+
+Changing the defaults updates the operator Deployment. A change to the resulting
+worker configuration can also roll standalone workers or brokers that host
+workers. Plan the upgrade accordingly. Existing Function, Source and Sink
+resources retain their image references. Check the selected image when updating
+or recreating a workload.
+
 ### Broker administration with a ServiceAccount token
 
 Enable projected tokens for brokers that already trust the operator's Kubernetes

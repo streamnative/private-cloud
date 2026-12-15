@@ -1,0 +1,43 @@
+name: Function runner images
+on:
+  pull_request:
+    paths:
+      - charts/sn-operator/**
+      - hack/*sn-operator-runner-images.*
+      - .github/workflows/sn-operator-runner-images.yaml
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.3
+      - name: Check for new releases
+        if: github.event_name != 'pull_request'
+        run: hack/update-sn-operator-runner-images.py
+      - name: Validate runner configuration
+        run: |
+          helm lint charts/sn-operator --strict
+          hack/test-sn-operator-runner-images.sh
+      - name: Show proposed changes for review
+        if: github.event_name != 'pull_request'
+        run: |
+          if git diff --quiet -- charts/sn-operator/values.yaml; then
+            echo 'Runner pins are current.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Run `hack/update-sn-operator-runner-images.py` and review these changes before release.' >> "$GITHUB_STEP_SUMMARY"
+            echo '```diff' >> "$GITHUB_STEP_SUMMARY"
+            git diff -- charts/sn-operator/values.yaml >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi

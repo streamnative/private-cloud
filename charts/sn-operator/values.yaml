@@ -18,6 +18,15 @@ image:
 
 env: []
 
+# -- Default images for Function Mesh workers. A cluster's functionRunnerImages
+# overrides individual entries. Set a field to "" to use the operator fallback.
+defaultFunctionRunnerImages:
+  genericBase: streamnative/pulsar-functions-generic-base-runner:0.8.3@sha256:c8631ae1b4f7ef1f941b49ef42d6400cda9afba781fed4f4d8ad6c16cb113901
+  genericPython: streamnative/pulsar-functions-generic-python-runner:0.8.3@sha256:e5d3ed4204eff4628e52b2b357d34b0b49554a9fb49c3eb718eca36c252aa171
+  genericNode: streamnative/pulsar-functions-generic-node-runner:0.8.3@sha256:2bf82806ad9e067c19404f2a729212410ac8f32046fe57d087d679c09ced8b9d
+  snJava: streamnative/sn-pulsar-functions-pulsarctl-java-runner:v0.1.0@sha256:904cb03b78cb71fb71532b5b261d38ffc44aa3768654407edd18b86ec3cde983
+  agentTrigger: streamnative/orca-agent-trigger:0.5.2@sha256:3a1f566f4d03e02a82e0bca265761a4bd6e41c021f958f191325ab3ad57d9697
+
 # -- Project the operator ServiceAccount token for broker administration.
 # Configure broker issuer trust and authorization before enabling it.
 brokerAdminAuth:

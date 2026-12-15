@@ -5,6 +5,16 @@
 {{- fail "brokerAdminAuth.audiences must be a non-empty list when enabled" }}
 {{- end }}
 {{- $managedEnv := list "OPERATOR_NAMESPACE" "OPERATOR_SERVICE_ACCOUNT" "SN_OPERATOR_SERVICE_ACCOUNT_TOKEN_ENABLE" "SN_OPERATOR_BROKER_ADMIN_TOKEN_CONFIG_FILE" "SN_OPERATOR_BROKER_ADMIN_TOKEN_FILES" }}
+{{- $runnerEnv := dict
+    "genericBase" "SN_OPERATOR_DEFAULT_GENERIC_BASE_RUNNER_IMAGE"
+    "genericPython" "SN_OPERATOR_DEFAULT_GENERIC_PYTHON_RUNNER_IMAGE"
+    "genericNode" "SN_OPERATOR_DEFAULT_GENERIC_NODE_RUNNER_IMAGE"
+    "snJava" "SN_OPERATOR_DEFAULT_SN_JAVA_RUNNER_IMAGE"
+    "agentTrigger" "SN_OPERATOR_DEFAULT_AGENT_TRIGGER_RUNNER_IMAGE" }}
+{{- $runners := .Values.defaultFunctionRunnerImages }}
+{{- if not (or (kindIs "invalid" $runners) (kindIs "map" $runners)) }}
+{{- fail "defaultFunctionRunnerImages must be a map" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -82,7 +92,22 @@ spec:
         - name: ISTIO_NAMESPACE
           value: {{ $istio.namespace | quote }}
         {{- end }}
+        {{- range $key, $image := $runners }}
+        {{- if not (hasKey $runnerEnv $key) }}
+        {{- fail (printf "unknown defaultFunctionRunnerImages key %q" $key) }}
+        {{- end }}
+        {{- if or (not (kindIs "string" $image)) (regexMatch "[[:space:]]" (toString $image)) }}
+        {{- fail (printf "defaultFunctionRunnerImages.%s must be a string without whitespace" $key) }}
+        {{- end }}
+        {{- if $image }}
+        - name: {{ get $runnerEnv $key }}
+          value: {{ $image | quote }}
+        {{- end }}
+        {{- end }}
         {{- range .Values.env }}
+        {{- if has .name (values $runnerEnv) }}
+        {{- fail (printf "set defaultFunctionRunnerImages instead of env.%s" .name) }}
+        {{- end }}
         {{- if and $istioRBAC.create (eq .name "ISTIO_NAMESPACE") }}
         {{- fail "set istio.namespace instead of env.ISTIO_NAMESPACE when istio.rbac.create is enabled" }}
         {{- end }}
