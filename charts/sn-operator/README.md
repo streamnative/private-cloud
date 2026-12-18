@@ -19,6 +19,22 @@ Before installing StreamNative Private Cloud, you need to import a valid license
 
 Follow our [Quick Start](https://docs.streamnative.io/private/private-cloud-quickstart) guide to quickly provision and manage Pulsar clusters with the StreamNative Private Cloud.
 
+### Admission webhooks
+
+Starting with chart 0.22.1, the operator disables admission webhooks by default.
+The default installation requires no webhook serving certificate.
+
+If your cluster already routes admission requests to this operator, keep the
+serving certificate mounted and add the following entry to `env` before
+upgrading. Otherwise, Kubernetes can reject matching requests when the webhook
+uses `failurePolicy: Fail`.
+
+```yaml
+env:
+  - name: SN_OPERATOR_WEBHOOK_ENABLE
+    value: "true"
+```
+
 ### Broker administration with a ServiceAccount token
 
 Enable projected tokens for brokers that already trust the operator's Kubernetes
