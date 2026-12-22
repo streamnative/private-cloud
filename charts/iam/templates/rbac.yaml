@@ -1,0 +1,68 @@
+{{- /*
+Read access to the IAM resources, in each group of rbac.apiGroups. With config.datastore.namespaces empty, a
+ClusterRole covers every namespace. With namespaces listed, each one gets a Role for the namespaced kinds and the
+revocationSecrets, and the ClusterRole keeps only the cluster-scoped clusterroles kind. The service lists every IAM
+kind the cluster serves, and one it may not read stops its load, so clusterroles is always granted. The service never
+writes, and reads Secrets only by the revocationSecrets names (list and watch by name need
+fieldSelector=metadata.name=<name>, which is how the service watches them).
+*/ -}}
+{{- $name := include "iam.clusterObjectName" . -}}
+{{- $served := (include "iam.servedNamespaces" . | fromYaml).ns -}}
+{{- $namespaced := list "roles" "rolebindings" "oidcproviders" "identitypools" -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "iam.labels" . | nindent 4 }}
+rules:
+{{- if $served }}
+{{ include "iam.rbacRules" (dict "root" . "resources" (list "clusterroles")) }}
+{{- else }}
+{{ include "iam.rbacRules" (dict "root" . "resources" (append $namespaced "clusterroles")) }}
+{{- include "iam.secretRule" . }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "iam.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "iam.name" . }}
+  namespace: {{ .Release.Namespace }}
+{{- range $ns := $served }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "iam.labels" $ | nindent 4 }}
+rules:
+{{ include "iam.rbacRules" (dict "root" $ "resources" $namespaced) }}
+{{- include "iam.secretRule" $ }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "iam.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "iam.name" $ }}
+  namespace: {{ $.Release.Namespace }}
+{{- end }}

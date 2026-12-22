@@ -1,0 +1,27 @@
+# Ports named by protocol, so the mesh routes gRPC per call. PreferClose keeps a client's calls on IAM pods in its
+# own zone; kube-proxy applies it, so it covers clients without a sidecar (the DestinationRule covers the rest). Left
+# out on an API server older than 1.31, which refuses it.
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "iam.metadata" (dict "root" . "name" (include "iam.name" .)) | nindent 2 }}
+spec:
+  type: ClusterIP
+  {{- if semverCompare ">=1.31.0-0" .Capabilities.KubeVersion.Version }}
+  trafficDistribution: PreferClose
+  {{- end }}
+  selector:
+    {{- include "iam.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: grpc
+    port: 9090
+    targetPort: grpc
+    appProtocol: grpc
+  - name: http
+    port: 8080
+    targetPort: http
+    appProtocol: http
+  - name: http-metrics
+    port: 9464
+    targetPort: metrics
+    appProtocol: http

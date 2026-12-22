@@ -1,0 +1,9 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  {{- include "iam.metadata" (dict "root" . "name" (include "iam.name" .)) | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "iam.selectorLabels" . | nindent 6 }}

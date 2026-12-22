@@ -1,0 +1,16 @@
+# Values the release build lints and renders this chart with; not for installs. The image the chart deploys must be
+# pinned by digest: the release candidate's (docker.io/snstage/iam) for an iam-X.Y.Z-rc.N, the final image's
+# (docker.io/streamnative/iam) for iam-X.Y.Z.
+# PLACEHOLDER: no public IAM image exists yet. The PR that prepares the first release replaces this digest with the
+# published image's; until then the chart is not released.
+image:
+  repository: docker.io/streamnative/iam
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+istio:
+  enabled: true
+  mtls:
+    mode: strict
+autoscaling:
+  enabled: true
+revocationSecrets:
+  - oidc-token-lists

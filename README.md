@@ -37,6 +37,13 @@ labels refer to the `sn-console` Helm chart generations. The operator-managed
 Follow the [migration steps](charts/sn-console/README.md#migrate-from-v1)
 before switching traffic. Existing v1 deployments can continue using their current configuration.
 
+### IAM service
+
+The [`iam` chart](charts/iam/README.md) deploys the StreamNative IAM service for Pulsar brokers that have IAM enabled.
+Install it in sn-operator's namespace, where it also creates the `iam-client` ConfigMap that tells sn-operator where
+those brokers reach the service. The `OIDCProvider`, `IdentityPool`, `Role` and `RoleBinding` CRDs come with the
+sn-operator chart. The chart isn't released yet: it waits for a public image of the service.
+
 ### Releasing the sn-operator chart
 
 The `charts/sn-operator` chart is released from tags on `main`, after the sn-operator release it deploys:

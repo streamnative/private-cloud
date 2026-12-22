@@ -1,0 +1,13 @@
+{{- $mesh := include "iam.mesh" . | fromYaml -}}
+{{- if $mesh.onMesh }}
+apiVersion: {{ include "iam.istioApiVersion" (dict "root" . "group" "security.istio.io" "kind" "PeerAuthentication" "override" .Values.istio.peerAuthenticationApiVersion) }}
+kind: PeerAuthentication
+metadata:
+  {{- include "iam.istioMetadata" . | nindent 2 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "iam.selectorLabels" . | nindent 6 }}
+  mtls:
+    mode: {{ $mesh.mode }}
+{{- end }}

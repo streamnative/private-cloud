@@ -1,0 +1,12 @@
+# Synthetic render fixture only. This digest does not identify a release image.
+image:
+  repository: docker.io/streamnative/iam
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+pod:
+  imagePullSecrets:
+    - name: registry
+config:
+  limits:
+    request-timeout-seconds: 30
+revocationSecrets:
+  - oidc-token-lists
