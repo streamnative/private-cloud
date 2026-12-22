@@ -98,7 +98,8 @@ PERMISSIVE without mtls or with permissive, else STRICT. */ -}}
 {{- $istio := .Values.istio -}}
 {{- $mode := "PERMISSIVE" -}}
 {{- $onMesh := $istio.enabled -}}
-{{- if $istio.mtls -}}
+{{- /* A map, even an empty one ({} means strict): Helm treats an empty map as false. */ -}}
+{{- if kindIs "map" $istio.mtls -}}
 {{- $m := $istio.mtls.mode | default "strict" -}}
 {{- if eq $m "none" -}}{{- $onMesh = false -}}
 {{- else if ne $m "permissive" -}}{{- $mode = "STRICT" -}}
@@ -133,19 +134,22 @@ labels:
 The config as iam.toml sees it: .Values.config, as YAML. Refuses a [server] table, and a datastore that isn't a table.
 */}}
 {{- define "iam.configDoc" -}}
-{{- $doc := deepCopy (default dict .Values.config) -}}
+{{- $doc := .Values.config -}}
+{{- if kindIs "invalid" $doc -}}{{- $doc = dict -}}{{- end -}}
 {{- if not (kindIs "map" $doc) -}}{{- fail "config must be an object of tables" -}}{{- end -}}
+{{- $doc = deepCopy $doc -}}
 {{- if hasKey $doc "server" -}}{{- fail "config: the server table belongs to the chart" -}}{{- end -}}
-{{- $ds := default dict (get $doc "datastore") -}}
-{{- if not (kindIs "map" $ds) -}}{{- fail "config datastore must be a table" -}}{{- end -}}
-{{- if $ds -}}{{- $_ := set $doc "datastore" $ds -}}{{- end -}}
+{{- /* Only a missing key takes a default: a false, 0 or "" must fail, not read as empty. */ -}}
+{{- if and (hasKey $doc "datastore") (not (kindIs "map" (get $doc "datastore"))) -}}{{- fail "config datastore must be a table" -}}{{- end -}}
 {{- toYaml $doc -}}
 {{- end -}}
 
 {{/* The namespaces datastore.namespaces lists, sorted and without duplicates, as a YAML list; [] means all. */}}
 {{- define "iam.servedNamespaces" -}}
-{{- $ds := get (default dict .Values.config) "datastore" | default dict -}}
-{{- $list := get $ds "namespaces" | default list -}}
+{{- $doc := include "iam.configDoc" . | fromYaml -}}
+{{- $ds := get $doc "datastore" | default dict -}}
+{{- $list := list -}}
+{{- if hasKey $ds "namespaces" -}}{{- $list = get $ds "namespaces" -}}{{- end -}}
 {{- if not (kindIs "slice" $list) -}}{{- fail "config datastore.namespaces must be a list of namespace names" -}}{{- end -}}
 {{- range $list -}}
 {{- if not (kindIs "string" .) -}}{{- fail "config datastore.namespaces must be a list of namespace names" -}}{{- end -}}

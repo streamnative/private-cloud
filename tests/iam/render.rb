@@ -217,6 +217,20 @@ class IamChartTest < Minitest::Test
       binding = object("RoleBinding", "sn-system-iam", namespace: ns)
       assert_equal "Role", binding.dig("roleRef", "kind")
     end
+
+    # [] means every namespace; anything else that isn't a list is refused, never read as empty (cluster-wide).
+    with_values("config" => { "datastore" => { "namespaces" => [] } })
+    render
+    assert_empty objects("Role")
+    [false, 0, "", {}].each do |bad|
+      with_values("config" => { "datastore" => { "namespaces" => bad } })
+      render(error: "namespaces")
+    end
+    [false, 0, "", []].each do |bad|
+      with_values("config" => { "datastore" => bad })
+      render(error: "datastore")
+    end
+    render(args: %w[--set config.datastore.namespaces=false], values: @values.merge("config" => {}), error: "namespaces")
   end
 
   def test_api_groups
@@ -325,9 +339,24 @@ class IamChartTest < Minitest::Test
     refute labels.key?("istio.io/rev")
     assert_equal "STRICT", object("PeerAuthentication").dig("spec", "mtls", "mode")
 
-    with_values("istio" => { "enabled" => true, "mtls" => { "mode" => "none" } })
+    # An empty mtls object is STRICT, not PERMISSIVE: Helm treats an empty map as false.
+    with_values("istio" => { "enabled" => true, "mtls" => {} })
     render
-    assert_empty objects("PeerAuthentication") + objects("DestinationRule")
+    assert_equal "STRICT", object("PeerAuthentication").dig("spec", "mtls", "mode")
+    with_values("istio" => { "enabled" => true, "mtls" => nil })
+    render
+    assert_equal "PERMISSIVE", object("PeerAuthentication").dig("spec", "mtls", "mode")
+
+    # mode none keeps the pods off the mesh in both modes, whatever the namespace enrolls.
+    %w[sidecar ambient].each do |mode|
+      with_values("istio" => { "enabled" => true, "dataplaneMode" => mode, "mtls" => { "mode" => "none" } })
+      render
+      assert_empty objects("PeerAuthentication") + objects("DestinationRule")
+      labels = deployment.dig("spec", "template", "metadata", "labels")
+      refute labels.key?("istio.io/rev"), mode
+      assert_equal "false", labels["sidecar.istio.io/inject"], mode
+      assert_equal "none", labels["istio.io/dataplane-mode"], mode
+    end
   end
 
   def test_unknown_values_are_refused

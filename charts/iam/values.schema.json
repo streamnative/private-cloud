@@ -191,7 +191,21 @@
     },
     "config": {
       "description": "iam.toml as an object, one nested object per table.",
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "datastore": {
+          "type": "object",
+          "properties": {
+            "namespaces": {
+              "description": "The namespaces the service reads; empty or left out means all.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     },
     "revocationSecrets": {
       "description": "The Secrets the service may get, list and watch, by name, in every served namespace.",

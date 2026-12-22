@@ -69,7 +69,8 @@ istio:
   # sidecar or ambient
   dataplaneMode: sidecar
   # null means PERMISSIVE. {mode: strict} (or {}) means STRICT; {mode: permissive} means PERMISSIVE; {mode: none}
-  # keeps the pods off the mesh, with no PeerAuthentication or DestinationRule. Use strict in production: callers
+  # keeps the pods off the mesh: no PeerAuthentication or DestinationRule, and the pods opt out of sidecar injection
+  # and ambient (sidecar.istio.io/inject: "false", istio.io/dataplane-mode: none). Use strict in production: callers
   # send bearer tokens.
   mtls: null
   # The PeerAuthentication's apiVersion. Empty means security.istio.io/v1, unless the cluster serves only v1beta1.

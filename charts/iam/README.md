@@ -57,6 +57,9 @@ sn-operator reads `target` from this ConfigMap in its own namespace and passes i
 has no default address. Without the ConfigMap, those brokers aren't rendered: sn-operator records a Warning event
 `IAMTargetNotConfigured` on them and retries. Brokers without the annotation are unaffected.
 
+A `snIamTarget` entry in a broker's `spec.config.custom` overrides the ConfigMap for that broker, with no event.
+Migration step 2 shows how to check the target each broker uses.
+
 | Value | Default | Meaning |
 |---|---|---|
 | `iamClient.create` | `true` | Create the ConfigMap. Set `false` only if you create it yourself |
@@ -107,7 +110,7 @@ autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render the VPA, and `--kube-vers
 | `autoscaling.enabled`, `.minReplicas`, `.maxReplicas`, `.targetCPUUtilizationPercentage` | `true`, `2`, `10`, `70` |
 | `verticalAutoscaling.enabled`, `.updateMode`, `.minMemory`, `.maxMemory` | `true`, `Recreate`, `512Mi`, `16Gi` |
 | `pod.labels`, `.nodeSelector`, `.tolerations`, `.imagePullSecrets`, `.resources` | resources: requests 500m CPU and 1Gi, limit 2Gi |
-| `istio.enabled`, `.revision`, `.dataplaneMode`, `.mtls` | `false`, `default`, `sidecar`, `null` (PERMISSIVE) |
+| `istio.enabled`, `.revision`, `.dataplaneMode`, `.mtls` | `false`, `default`, `sidecar`, `null` (PERMISSIVE; `{}` is STRICT; `{mode: none}` opts the pods out of the mesh) |
 | `istio.peerAuthenticationApiVersion`, `.destinationRuleApiVersion` | `v1`, or `v1beta1` when only that is served |
 | `config` | `{}` |
 | `rbac.apiGroups` | `[k8s.streamnative.io]` |
@@ -175,7 +178,7 @@ The service lists every IAM kind that the cluster serves, and one it may not rea
 
 ### Revocation lists
 
-An `OIDCProvider` can name token lists that the service reads from a Secret in the provider's own namespace:
+The service can read an `OIDCProvider`'s token lists from a Secret in the provider's own namespace, in this form:
 
 ```yaml
 spec:
@@ -189,8 +192,11 @@ The service reads these Secrets through the Kubernetes API and watches them, so 
 names in `revocationSecrets`, which grants access to those names only. If a list's Secret isn't granted, the service
 logs the error and can't check tokens against that list.
 
-An `OIDCProvider` that uses the `revocation: {enabled: true}` form of earlier sn-operator releases isn't read by this
-version of the service: until that is supported, leave revocation off on those providers.
+**The `OIDCProvider` CRD that the sn-operator chart installs can't store this form yet.** It defines only
+`revocation: {enabled: true}` and `permanentTokens: {enabled: true}`, so Kubernetes drops `type`, `name` and `key`, and
+this version of the service doesn't read the `enabled` form. Until the CRD and the service agree, token lists can't be
+configured with this chart, and `revocationSecrets` alone doesn't change that. If any `OIDCProvider` relies on
+revocation or permanent tokens today, defer the migration: turning those lists off removes the protection they give.
 
 ## Availability during restarts
 
@@ -218,6 +224,8 @@ Clusters where an `IAM` resource exists have an sn-operator-managed service name
 chart next to it under another name, move the brokers to it, then remove the old one. The brokers always have a
 service to call.
 
+If any `OIDCProvider` relies on revocation or permanent tokens, wait: see [Revocation lists](#revocation-lists).
+
 1. **With the current sn-operator still running,** install the chart under another release name, with the same
    `config` as the resource's `spec.config`:
 
@@ -235,10 +243,19 @@ service to call.
    kubectl get events -A --field-selector reason=IAMTargetNotConfigured
    ```
 
+   A broker whose `spec.config.custom` sets `snIamTarget` keeps that target and raises no event, so it may still
+   call the old service. Remove or update those entries, then check the target each broker with IAM enabled uses
+   (the broker's ConfigMap): every line must show the new target.
+
+   ```sh
+   kubectl get pulsarbrokers.pulsar.streamnative.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\t"}{.spec.config.custom}{"\n"}{end}' | grep snIamTarget
+   kubectl get configmaps -A -o jsonpath='{range .items[?(@.data.PULSAR_PREFIX_snIamTarget)]}{.metadata.namespace}/{.metadata.name}{"\t"}{.data.PULSAR_PREFIX_snIamTarget}{"\n"}{end}'
+   ```
+
    Helm doesn't delete CRDs, so the `IAM` resource and its service are still there, no longer managed.
-3. **Remove the old service** once every broker with IAM enabled has rolled. The `IAM` resource keeps a finalizer that
-   no controller removes any more. Clear it, then delete the resource: Kubernetes removes the Deployment, Service and
-   other objects it owns. Then delete the cluster-wide RBAC and the CRD:
+3. **Remove the old service** once every broker with IAM enabled has rolled and uses the new target. The `IAM`
+   resource keeps a finalizer that no controller removes any more. Clear it, then delete the resource: Kubernetes
+   removes the Deployment, Service and other objects it owns. Then delete the cluster-wide RBAC and the CRD:
 
    ```sh
    kubectl get iams.k8s.streamnative.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' |

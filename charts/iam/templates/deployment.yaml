@@ -21,7 +21,12 @@
 {{- end -}}
 {{- /* The pod labels: the user's, then the selector's, then the mesh's; the scrape labels unless set. */ -}}
 {{- $istioLabels := dict -}}
-{{- if .Values.istio.enabled -}}
+{{- $mesh := include "iam.mesh" . | fromYaml -}}
+{{- if and .Values.istio.enabled (not $mesh.onMesh) -}}
+{{- /* mtls.mode none: opt out of both injection and ambient, whatever the namespace enrolls. */ -}}
+{{- $_ := set $istioLabels "sidecar.istio.io/inject" "false" -}}
+{{- $_ := set $istioLabels "istio.io/dataplane-mode" "none" -}}
+{{- else if .Values.istio.enabled -}}
 {{- if eq .Values.istio.dataplaneMode "ambient" -}}
 {{- $_ := set $istioLabels "istio.io/dataplane-mode" "ambient" -}}
 {{- else if .Values.istio.revision -}}
