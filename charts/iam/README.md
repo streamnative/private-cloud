@@ -77,8 +77,8 @@ There is one `iam-client` per sn-operator namespace, so there is one release of 
 | Deployment | `<name>` | Always |
 | Service (gRPC 9090, HTTP 8080, metrics 9464) | `<name>` | Always |
 | PodDisruptionBudget (`maxUnavailable: 1`) | `<name>` | Always |
-| HorizontalPodAutoscaler | `<name>` | `autoscaling.enabled` |
-| VerticalPodAutoscaler | `<name>` | `verticalAutoscaling.enabled`, and the cluster serves `autoscaling.k8s.io/v1` |
+| HorizontalPodAutoscaler | `<name>` | `autoscaling.enabled` (on by default) |
+| VerticalPodAutoscaler | `<name>` | `verticalAutoscaling.enabled` (on by default), and the cluster serves `autoscaling.k8s.io/v1` |
 | PeerAuthentication and DestinationRule | `<name>` | `istio.enabled`, and `istio.mtls.mode` is not `none` |
 
 `<name>` is the release name, or `nameOverride`.
@@ -101,9 +101,9 @@ autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render the VPA, and `--kube-vers
 |---|---|
 | `nameOverride` | the release name |
 | `image.repository`, `.tag`, `.digest`, `.pullPolicy` | `docker.io/streamnative/iam`, the chart's `appVersion`, none, unset. A digest wins over the tag |
-| `replicas` | `2`, left out while autoscaling |
-| `autoscaling.enabled`, `.minReplicas`, `.maxReplicas`, `.targetCPUUtilizationPercentage` | `false`, `2`, `10`, `70` |
-| `verticalAutoscaling.enabled`, `.updateMode`, `.minMemory`, `.maxMemory` | `false`, `Recreate`, `512Mi`, `16Gi` |
+| `replicas` | `2`, used only with autoscaling off |
+| `autoscaling.enabled`, `.minReplicas`, `.maxReplicas`, `.targetCPUUtilizationPercentage` | `true`, `2`, `10`, `70` |
+| `verticalAutoscaling.enabled`, `.updateMode`, `.minMemory`, `.maxMemory` | `true`, `Recreate`, `512Mi`, `16Gi` |
 | `pod.labels`, `.nodeSelector`, `.tolerations`, `.imagePullSecrets`, `.resources` | resources: requests 500m CPU and 1Gi, limit 2Gi |
 | `istio.enabled`, `.revision`, `.dataplaneMode`, `.mtls` | `false`, `default`, `sidecar`, `null` (PERMISSIVE) |
 | `istio.peerAuthenticationApiVersion`, `.destinationRuleApiVersion` | `v1`, or `v1beta1` when only that is served |
@@ -122,9 +122,21 @@ autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render the VPA, and `--kube-vers
   - a `datastore.namespaces` entry that isn't a namespace name;
   - a `null` in `config`.
 
-**Autoscaling:** while it is on, the Deployment has no `replicas` field. Turning it on for an existing release briefly
-scales the Deployment to one pod, until the autoscaler acts, so do it at a quiet time. With Argo CD, ignore
-differences in the Deployment's `/spec/replicas`.
+### Autoscaling
+
+Both autoscalers are on by default. They don't conflict: the HorizontalPodAutoscaler scales the number of pods on
+CPU, and the VerticalPodAutoscaler sizes only their memory.
+
+- **HorizontalPodAutoscaler:** 2 to 10 pods at 70% of the CPU request. While it is on, the Deployment has no
+  `replicas` field. Turning it on for a release that had it off briefly scales the Deployment to one pod, until the
+  autoscaler acts, so do that at a quiet time. With Argo CD, ignore differences in the Deployment's `/spec/replicas`.
+- **VerticalPodAutoscaler:** memory requests and limits between 512Mi and 16Gi. It needs the VPA CRDs
+  (`autoscaling.k8s.io/v1`). On a cluster without them, the chart skips it without a message. `helm template`
+  doesn't see the cluster's APIs: pass `--api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render it.
+  With `updateMode: Recreate`, the VPA applies a new size by evicting pods. Evictions go through the
+  PodDisruptionBudget, so one pod at a time is replaced. The service reads its memory limit once at start, so the
+  VPA never resizes pods in place. Set `verticalAutoscaling.enabled: false`, or `updateMode: Off` for
+  recommendations only, to keep the sizes you set in `pod.resources`.
 
 ### `config`
 

@@ -14,21 +14,24 @@ image:
   # Empty leaves it to Kubernetes.
   pullPolicy: ""
 
-# -- The number of pods when autoscaling is off.
+# -- The number of pods when autoscaling is off. Unused by default, since autoscaling is on.
 replicas: 2
 
-# A HorizontalPodAutoscaler on CPU. It needs pod.resources.requests.cpu. While it is on, the Deployment has no replicas
-# field, so turning it on for an existing release briefly scales the Deployment to one pod until the autoscaler acts.
+# A HorizontalPodAutoscaler on CPU, on by default. It needs pod.resources.requests.cpu. While it is on, the Deployment has
+# no replicas field, so turning it on for a release that had it off briefly scales the Deployment to one pod until the
+# autoscaler acts. It works on CPU and the VerticalPodAutoscaler only on memory, so the two don't conflict.
 autoscaling:
-  enabled: false
+  enabled: true
   minReplicas: 2
   maxReplicas: 10
   targetCPUUtilizationPercentage: 70
 
-# A memory-only VerticalPodAutoscaler, rendered only when the cluster serves autoscaling.k8s.io/v1
-# (`helm template` needs --api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler).
+# A memory-only VerticalPodAutoscaler, on by default. It is rendered only when the cluster serves autoscaling.k8s.io/v1
+# (the VPA CRDs), and skipped without a message otherwise; `helm template` needs
+# --api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler to render it. With Recreate, the VPA evicts pods to apply
+# new memory sizes, one at a time under the PodDisruptionBudget.
 verticalAutoscaling:
-  enabled: false
+  enabled: true
   # Recreate, Initial or Off, never in place: the service reads its memory limit once, at start.
   updateMode: Recreate
   minMemory: 512Mi

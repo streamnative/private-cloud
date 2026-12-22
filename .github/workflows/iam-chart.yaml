@@ -37,5 +37,5 @@ jobs:
       - name: Render the optional objects
         run: |
           helm template iam charts/iam -n sn-system -f charts/iam/ci/scan-values.yaml --kube-version 1.31.0 \
-            --api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler --set verticalAutoscaling.enabled=true \
+            --api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler \
             --set-json 'config={"datastore":{"namespaces":["east","west"]}}' > /dev/null

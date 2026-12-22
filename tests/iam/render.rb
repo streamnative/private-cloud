@@ -61,13 +61,18 @@ class IamChartTest < Minitest::Test
     render(values: {})
     kinds = @docs.map { |r| r["kind"] }.tally
     assert_equal({ "ServiceAccount" => 1, "ClusterRole" => 1, "ClusterRoleBinding" => 1, "ConfigMap" => 2,
-                   "Deployment" => 1, "Service" => 1, "PodDisruptionBudget" => 1 }, kinds)
+                   "Deployment" => 1, "Service" => 1, "PodDisruptionBudget" => 1, "HorizontalPodAutoscaler" => 1 }, kinds)
+    refute deployment["spec"].key?("replicas"), "autoscaling is on by default"
     assert_equal "docker.io/streamnative/iam:2.0.0", container["image"]
     assert_equal "2.0.0", deployment.dig("metadata", "labels", "app.kubernetes.io/version")
     @docs.each do |doc|
       labels = doc.dig("metadata", "labels") || {}
       refute labels.keys.any? { |k| k.start_with?("iam.k8s.streamnative.io/") }, "#{doc["kind"]} has owner labels"
     end
+
+    render(values: {}, args: %w[--api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler])
+    object("HorizontalPodAutoscaler")
+    object("VerticalPodAutoscaler")
   end
 
   def test_iam_client
@@ -114,7 +119,7 @@ class IamChartTest < Minitest::Test
     render
     spec = deployment["spec"]
     pod = spec.dig("template", "spec")
-    assert_equal 2, spec["replicas"]
+    refute spec.key?("replicas")
     assert_equal({ "type" => "RollingUpdate", "rollingUpdate" => { "maxUnavailable" => 0, "maxSurge" => 1 } }, spec["strategy"])
     assert_equal selector, spec.dig("selector", "matchLabels")
     assert_equal "iam", pod["serviceAccountName"]
@@ -233,6 +238,11 @@ class IamChartTest < Minitest::Test
   end
 
   def test_autoscaling
+    with_values("autoscaling" => { "enabled" => false })
+    render
+    assert_equal 2, deployment.dig("spec", "replicas")
+    assert_empty objects("HorizontalPodAutoscaler")
+
     with_values("autoscaling" => { "enabled" => true, "minReplicas" => 3, "maxReplicas" => 6 })
     render
     refute deployment["spec"].key?("replicas")
@@ -248,13 +258,16 @@ class IamChartTest < Minitest::Test
   end
 
   def test_vertical_autoscaling
-    with_values("verticalAutoscaling" => { "enabled" => true })
     render
     assert_empty objects("VerticalPodAutoscaler")
     render(args: %w[--api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler])
     vpa = object("VerticalPodAutoscaler")
     assert_equal "Recreate", vpa.dig("spec", "updatePolicy", "updateMode")
     assert_equal ["memory"], vpa.dig("spec", "resourcePolicy", "containerPolicies", 0, "controlledResources")
+
+    with_values("verticalAutoscaling" => { "enabled" => false })
+    render(args: %w[--api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler])
+    assert_empty objects("VerticalPodAutoscaler")
   end
 
   def test_istio

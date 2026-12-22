@@ -10,7 +10,5 @@ istio:
   enabled: true
   mtls:
     mode: strict
-autoscaling:
-  enabled: true
 revocationSecrets:
   - oidc-token-lists
