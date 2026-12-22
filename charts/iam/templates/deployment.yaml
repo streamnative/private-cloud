@@ -12,6 +12,13 @@
 {{- fail (printf "autoscaling.minReplicas (%v) is over maxReplicas (%v)" .Values.autoscaling.minReplicas .Values.autoscaling.maxReplicas) -}}
 {{- end -}}
 {{- end -}}
+{{- /* With the PodDisruptionBudget on, fewer than two pods would let a single eviction or restart take the service down. */ -}}
+{{- if .Values.podDisruptionBudget.enabled -}}
+{{- $floor := ternary .Values.autoscaling.minReplicas .Values.replicas .Values.autoscaling.enabled -}}
+{{- if lt (int $floor) 2 -}}
+{{- fail (printf "%s is %v: keep at least 2 pods while podDisruptionBudget.enabled, so no restart takes every pod down" (ternary "autoscaling.minReplicas" "replicas" .Values.autoscaling.enabled) $floor) -}}
+{{- end -}}
+{{- end -}}
 {{- /* The pod labels: the user's, then the selector's, then the mesh's; the scrape labels unless set. */ -}}
 {{- $istioLabels := dict -}}
 {{- if .Values.istio.enabled -}}
@@ -30,6 +37,8 @@ spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicas }}
   {{- end }}
+  # A replacement pod must stay Ready this long before the rollout takes down the next one.
+  minReadySeconds: {{ .Values.minReadySeconds }}
   selector:
     matchLabels:
       {{- include "iam.selectorLabels" . | nindent 6 }}

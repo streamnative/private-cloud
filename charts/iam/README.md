@@ -76,7 +76,7 @@ There is one `iam-client` per sn-operator namespace, so there is one release of 
 | ConfigMap | `iam-client`, in `iamClient.namespace` | `iamClient.create` |
 | Deployment | `<name>` | Always |
 | Service (gRPC 9090, HTTP 8080, metrics 9464) | `<name>` | Always |
-| PodDisruptionBudget (`maxUnavailable: 1`) | `<name>` | Always |
+| PodDisruptionBudget (`maxUnavailable: 1`) | `<name>` | `podDisruptionBudget.enabled` (on by default) |
 | HorizontalPodAutoscaler | `<name>` | `autoscaling.enabled` (on by default) |
 | VerticalPodAutoscaler | `<name>` | `verticalAutoscaling.enabled` (on by default), and the cluster serves `autoscaling.k8s.io/v1` |
 | PeerAuthentication and DestinationRule | `<name>` | `istio.enabled`, and `istio.mtls.mode` is not `none` |
@@ -102,6 +102,8 @@ autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render the VPA, and `--kube-vers
 | `nameOverride` | the release name |
 | `image.repository`, `.tag`, `.digest`, `.pullPolicy` | `docker.io/streamnative/iam`, the chart's `appVersion`, none, unset. A digest wins over the tag |
 | `replicas` | `2`, used only with autoscaling off |
+| `minReadySeconds` | `10` |
+| `podDisruptionBudget.enabled` | `true` |
 | `autoscaling.enabled`, `.minReplicas`, `.maxReplicas`, `.targetCPUUtilizationPercentage` | `true`, `2`, `10`, `70` |
 | `verticalAutoscaling.enabled`, `.updateMode`, `.minMemory`, `.maxMemory` | `true`, `Recreate`, `512Mi`, `16Gi` |
 | `pod.labels`, `.nodeSelector`, `.tolerations`, `.imagePullSecrets`, `.resources` | resources: requests 500m CPU and 1Gi, limit 2Gi |
@@ -118,6 +120,7 @@ autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render the VPA, and `--kube-vers
 - **The templates** refuse:
   - a missing `pod.resources.limits.memory` (the service sizes its backpressure from it);
   - a missing CPU request, or `minReplicas` over `maxReplicas`, when autoscaling is on;
+  - fewer than 2 pods (`replicas`, or `autoscaling.minReplicas` with autoscaling on) while the PodDisruptionBudget is on;
   - a `server` table in `config`;
   - a `datastore.namespaces` entry that isn't a namespace name;
   - a `null` in `config`.
@@ -188,6 +191,26 @@ logs the error and can't check tokens against that list.
 
 An `OIDCProvider` that uses the `revocation: {enabled: true}` form of earlier sn-operator releases isn't read by this
 version of the service: until that is supported, leave revocation off on those providers.
+
+## Availability during restarts
+
+With the defaults, the IAM pods never all restart at once, whatever replaces them:
+
+| Cause | What keeps a pod serving |
+|---|---|
+| Rollout (new image, settings or `iam.toml`) | `RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`: a new pod starts first, and an old one stops only after the new one has been Ready for `minReadySeconds` (10) |
+| Node drain, VerticalPodAutoscaler `Recreate` | Both evict through the Kubernetes eviction API, which honours the PodDisruptionBudget (`maxUnavailable: 1`, same selector as the Deployment): one pod at a time. The VPA also evicts only while at least 2 pods run |
+| Scale-down | The HorizontalPodAutoscaler keeps at least 2 pods and removes at most 1 a minute |
+| Node or zone loss | Pods spread across zones, then nodes (best effort: on a single node or zone they still schedule) |
+
+A pod is Ready only once it has loaded every IAM resource it serves (`/readyz`), and it stops being Ready while its
+heap guard refuses calls, so traffic and the rollout wait for it. A new pod fetches each issuer's signing keys on its
+first call for that issuer, so those first calls take a little longer.
+
+The chart refuses fewer than 2 pods while the PodDisruptionBudget is on: with one pod, the budget can't protect it, and
+a node drain or VPA eviction stops the service. To run a single pod, for a test, set
+`podDisruptionBudget.enabled: false` and accept that downtime. Losing several nodes at once, or deleting pods
+directly, bypasses these safeguards.
 
 ## Migrate from an sn-operator `IAM` resource
 

@@ -1,3 +1,6 @@
+{{- /* Evictions (node drains, the VerticalPodAutoscaler's Recreate) take down at most one pod at a time; the selector is
+the Deployment's. */ -}}
+{{- if .Values.podDisruptionBudget.enabled }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -7,3 +10,4 @@ spec:
   selector:
     matchLabels:
       {{- include "iam.selectorLabels" . | nindent 6 }}
+{{- end }}

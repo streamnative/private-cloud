@@ -14,8 +14,17 @@ image:
   # Empty leaves it to Kubernetes.
   pullPolicy: ""
 
-# -- The number of pods when autoscaling is off. Unused by default, since autoscaling is on.
+# -- The number of pods when autoscaling is off. Unused by default, since autoscaling is on. At least 2 while the
+# PodDisruptionBudget is on.
 replicas: 2
+
+# -- How long a new pod must stay Ready before a rollout takes down the next one.
+minReadySeconds: 10
+
+# A PodDisruptionBudget that lets evictions (node drains, the VerticalPodAutoscaler) take down one pod at a time. While
+# it is on, the chart refuses fewer than 2 pods (replicas, or autoscaling.minReplicas).
+podDisruptionBudget:
+  enabled: true
 
 # A HorizontalPodAutoscaler on CPU, on by default. It needs pod.resources.requests.cpu. While it is on, the Deployment has
 # no replicas field, so turning it on for a release that had it off briefly scales the Deployment to one pod until the

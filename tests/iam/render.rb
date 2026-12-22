@@ -257,6 +257,41 @@ class IamChartTest < Minitest::Test
     render(error: "requests.cpu is required")
   end
 
+  # The pods never all restart at once: rollouts surge before they stop a pod, evictions go one at a time, and there
+  # are always at least two pods.
+  def test_availability
+    defaults = YAML.safe_load_file(File.join(CHART, "values.yaml"))
+    assert_operator defaults["replicas"], :>=, 2
+    assert_operator defaults.dig("autoscaling", "minReplicas"), :>=, 2
+
+    render(values: {}, args: %w[--api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler])
+    spec = deployment["spec"]
+    assert_equal({ "type" => "RollingUpdate", "rollingUpdate" => { "maxUnavailable" => 0, "maxSurge" => 1 } }, spec["strategy"])
+    assert_equal 10, spec["minReadySeconds"]
+    pdb = object("PodDisruptionBudget")
+    assert_equal 1, pdb.dig("spec", "maxUnavailable")
+    assert_equal spec.dig("selector", "matchLabels"), pdb.dig("spec", "selector", "matchLabels")
+    assert_equal spec.dig("selector", "matchLabels"),
+                 spec.dig("template", "metadata", "labels").slice(*spec.dig("selector", "matchLabels").keys)
+    assert_operator object("HorizontalPodAutoscaler").dig("spec", "minReplicas"), :>=, 2
+    assert_operator object("VerticalPodAutoscaler").dig("spec", "updatePolicy", "minReplicas"), :>=, 2
+    readiness = container["readinessProbe"]
+    assert_equal "/readyz", readiness.dig("httpGet", "path")
+
+    with_values("minReadySeconds" => 30)
+    render
+    assert_equal 30, deployment.dig("spec", "minReadySeconds")
+
+    with_values("autoscaling" => { "enabled" => true, "minReplicas" => 1 })
+    render(error: "autoscaling.minReplicas is 1")
+    with_values("autoscaling" => { "enabled" => false }, "replicas" => 1)
+    render(error: "replicas is 1")
+    with_values("autoscaling" => { "enabled" => false }, "replicas" => 1, "podDisruptionBudget" => { "enabled" => false })
+    render
+    assert_equal 1, deployment.dig("spec", "replicas")
+    assert_empty objects("PodDisruptionBudget")
+  end
+
   def test_vertical_autoscaling
     render
     assert_empty objects("VerticalPodAutoscaler")
