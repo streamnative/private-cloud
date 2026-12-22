@@ -152,6 +152,7 @@ defaults. The `[server]` table belongs to the chart.
 | Table | Keys |
 |---|---|
 | `datastore` | `namespaces`: the namespaces to read; empty means all |
+| `authentication` | `providers`: OIDC providers trusted in every namespace, each with `name`, `discovery-url`, optional `revocation` and `permanent-tokens` token lists, and `pools` (`name`, `expression`, optional `subject-claim`, `auth-type`); see [Revocation lists](#revocation-lists) |
 | `limits` | `max-request-bytes` (1048576), `request-timeout-seconds` (10) |
 | `backpressure` | `high-watermark-percent` (20), `low-watermark-percent` (15), `wait-ms` (100), `heap-guard-percent` (90): shares of the memory limit |
 | `connections` | `max` (4096), `header-read-timeout-seconds` (10), `idle-timeout-seconds` (120), `max-header-bytes` (65536) |
@@ -178,25 +179,39 @@ The service lists every IAM kind that the cluster serves, and one it may not rea
 
 ### Revocation lists
 
-The service can read an `OIDCProvider`'s token lists from a Secret in the provider's own namespace, in this form:
+A provider's token lists (`revocation`, and `permanent-tokens` for tokens without an expiry) are read from a Secret,
+`{type: KubernetesSecret, name, key}`. The service reads these Secrets through the Kubernetes API and watches them, so
+a change applies at once. List their names in `revocationSecrets`, which grants access to those names only. If a
+list's Secret isn't granted, the service logs the error and can't check tokens against that list.
+
+**Define a provider that needs token lists in the config.** A provider in `config.authentication.providers` is
+trusted in every namespace. Its lists also name the namespace their Secret is read in: `namespace` is a CEL
+expression over the verified token's claims (`aud` is always a list), here a fixed one:
 
 ```yaml
-spec:
-  revocation:
-    type: KubernetesSecret
-    name: oidc-token-lists
-    key: revocation-list.json
+revocationSecrets: [oidc-token-lists]
+config:
+  authentication:
+    providers:
+      - name: keys
+        discovery-url: https://issuer.example.com/.well-known/openid-configuration
+        revocation:
+          type: KubernetesSecret
+          name: oidc-token-lists
+          key: revocation-list.json
+          namespace: "'pulsar'"
+        pools:
+          - name: keys
+            expression: "'pulsar' in claims.aud"
 ```
 
-The service reads these Secrets through the Kubernetes API and watches them, so a change applies at once. List their
-names in `revocationSecrets`, which grants access to those names only. If a list's Secret isn't granted, the service
-logs the error and can't check tokens against that list.
+With `datastore.namespaces`, the Secret's namespace must be one of them: the Secret grant is in those namespaces only.
 
-**The `OIDCProvider` CRD that the sn-operator chart installs can't store this form yet.** It defines only
+**An `OIDCProvider` resource can't carry token lists yet.** The CRD that the sn-operator chart installs defines only
 `revocation: {enabled: true}` and `permanentTokens: {enabled: true}`, so Kubernetes drops `type`, `name` and `key`, and
-this version of the service doesn't read the `enabled` form. Until the CRD and the service agree, token lists can't be
-configured with this chart, and `revocationSecrets` alone doesn't change that. If any `OIDCProvider` relies on
-revocation or permanent tokens today, defer the migration: turning those lists off removes the protection they give.
+this version of the service doesn't read the `enabled` form. If an `OIDCProvider` resource relies on revocation or
+permanent tokens today, move that provider into `config.authentication.providers` as above, or defer the migration:
+turning those lists off removes the protection they give.
 
 ## Availability during restarts
 
@@ -224,7 +239,8 @@ Clusters where an `IAM` resource exists have an sn-operator-managed service name
 chart next to it under another name, move the brokers to it, then remove the old one. The brokers always have a
 service to call.
 
-If any `OIDCProvider` relies on revocation or permanent tokens, wait: see [Revocation lists](#revocation-lists).
+If an `OIDCProvider` resource relies on revocation or permanent tokens, move it into the config first, or wait: see
+[Revocation lists](#revocation-lists).
 
 1. **With the current sn-operator still running,** install the chart under another release name, with the same
    `config` as the resource's `spec.config`:

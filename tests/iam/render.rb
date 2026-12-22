@@ -178,6 +178,31 @@ class IamChartTest < Minitest::Test
       metrics = '0.0.0.0:9464'
     TOML
 
+    # A provider in the config, with a KubernetesSecret token list: arrays of tables, then the list's table.
+    with_values("config" => { "authentication" => { "providers" => [{
+      "name" => "keys", "discovery-url" => "https://issuer.example.com/.well-known/openid-configuration",
+      "revocation" => { "type" => "KubernetesSecret", "name" => "oidc-token-lists", "key" => "revocation-list.json",
+                        "namespace" => "'pulsar'" },
+      "pools" => [{ "name" => "keys", "expression" => "'pulsar' in claims.aud" }],
+    }] } })
+    render
+    assert_includes toml, <<~TOML
+      [authentication]
+      [[authentication.providers]]
+      discovery-url = 'https://issuer.example.com/.well-known/openid-configuration'
+      name = 'keys'
+
+      [[authentication.providers.pools]]
+      expression = "'pulsar' in claims.aud"
+      name = 'keys'
+
+      [authentication.providers.revocation]
+      key = 'revocation-list.json'
+      name = 'oidc-token-lists'
+      namespace = "'pulsar'"
+      type = 'KubernetesSecret'
+    TOML
+
     with_values("config" => { "server" => { "grpc" => "0.0.0.0:1" } })
     render(error: "the server table belongs to the chart")
     with_values("config" => { "datastore" => { "namespaces" => ["Not_A_Namespace"] } })
