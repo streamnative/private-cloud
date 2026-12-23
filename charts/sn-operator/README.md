@@ -60,16 +60,31 @@ remove those entries from `volumes` and `volumeMounts` before enabling this
 setting. If the cluster already has operator CRDs, review and update their
 schemas separately because Helm skips existing CRDs in `crds/`.
 
+### Namespace scope
+
+Chart 0.22.1 restores the default from 0.21.x. With `watchNamespaces: ""`,
+the operator watches all namespaces and the chart creates a manager ClusterRole
+and ClusterRoleBinding. This lets an operator installed in `pulsar-operators`
+reconcile resources in `pulsar` without additional configuration.
+
+**Upgrading from 0.22.0.** If you omitted `watchNamespaces` and want to keep
+access limited to the installation namespace, set `watchNamespaces: null`
+before upgrading. To include specific workload namespaces, set a
+comma-separated string such as `watchNamespaces: "pulsar,analytics"`.
+In both cases the chart creates a Role and RoleBinding in each watched
+namespace, including the operator's own namespace.
+
 ### Access to a shared Istio gateway
 
-By default, the operator watches only its installation namespace. The chart
-creates a separate Role and RoleBinding in `istio-system` so the operator can
-manage HTTP 307 redirects at the shared gateway. The gateway namespace must
-already exist. If you do not use a shared Istio gateway, set
+With cluster-wide access, the manager role already covers the gateway
+namespace. If the gateway is outside the operator's watch scope, the chart
+creates a separate Role and RoleBinding in the existing gateway namespace
+so the operator can manage HTTP 307 redirects. If you do not use a shared
+Istio gateway, set
 `istio.rbac.create: false` before installing or upgrading.
 
-For a release installed with `-n sn-example`, the following values make the
-default behavior explicit.
+For example, to watch only `sn-example` and grant limited gateway access
+in `istio-system`, install with `-n sn-example` and these values.
 
 ```yaml
 watchNamespaces: "sn-example"
@@ -79,11 +94,6 @@ istio:
     create: true
     manageMetricsPolicies: false
 ```
-
-`watchNamespaces: null` uses the Helm release namespace or the chart's
-`namespace` override. To watch several workload namespaces, supply a
-comma-separated string. An explicit `watchNamespaces: ""` enables cluster-wide
-access with a manager ClusterRole and ClusterRoleBinding.
 
 `istio.rbac.create` defaults to `true` and sets `ISTIO_NAMESPACE` on the
 manager. Remove any duplicate entry from `env`. Set `istio.namespace` if your
@@ -112,11 +122,9 @@ API when the gateway namespace is outside the watch scope. The operator
 cache stays scoped to the watched namespaces and the installation namespace.
 
 **Upgrading an existing release.** Review saved values before upgrading.
-To adopt the example, replace an empty string or a list that includes the
-gateway with the workload namespace and set `istio.rbac.create: true` in
-the same upgrade. To retain cluster-wide access, set `watchNamespaces: ""`
-explicitly. If you set `image.manager.tag`, update it to v0.22.8 or remove
-the override to use the chart default.
+To adopt the example, set `watchNamespaces` to the workload namespace and
+enable `istio.rbac.create` in the same upgrade. If you set `image.manager.tag`,
+update it to v0.22.8 or remove the override to use the chart default.
 
 After installation, verify access with the actual operator identity. With
 the example settings, the expected answers are `yes`, `yes`, and `no` if

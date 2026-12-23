@@ -21,11 +21,11 @@ reject() {
 scoped=(--set watchNamespaces=pulsar)
 enabled=(--set istio.rbac.create=true)
 
-# The Deployment and both manager RBAC resources must use the same namespace.
-checkDefaultScope() {
+# Explicit null keeps the Deployment and manager RBAC in the install namespace.
+checkInstallScope() {
   local namespace=$1
   shift
-  render "$@" | jq -e --arg ns "$namespace" '
+  render --set watchNamespaces=null "$@" | jq -e --arg ns "$namespace" '
     [.[] | select(.kind=="Deployment")][0] as $deploy |
     $deploy.metadata.namespace==$ns and
     ([$deploy.spec.template.spec.containers[0].args[] | select(startswith("--watch-namespace="))]==["--watch-namespace="+$ns]) and
@@ -33,10 +33,10 @@ checkDefaultScope() {
     ([.[] | select(.metadata.name | contains("-manager-rolebinding")) | [.kind,.metadata.namespace]]==[["RoleBinding",$ns]]) and
     ([.[] | select(.metadata.namespace=="istio-system") | .kind] | sort)==["Role","RoleBinding"]' >/dev/null
 }
-checkDefaultScope operators
-checkDefaultScope tenant --set namespace=tenant
+checkInstallScope operators
+checkInstallScope tenant --set namespace=tenant
 
-render --set istio.rbac.create=false | jq -e '
+render "${scoped[@]}" --set istio.rbac.create=false | jq -e '
   all(.[]; .metadata.namespace != "istio-system") and
   all(.[] | select(.kind=="Deployment").spec.template.spec.containers[].env[];
       .name != "ISTIO_NAMESPACE")' >/dev/null
@@ -74,7 +74,7 @@ noExtraRole() {
     all(.[] | select(.kind=="Role" or .kind=="RoleBinding");
         .metadata.name | endswith("-istio") | not)' >/dev/null
 }
-render --set-string watchNamespaces= | jq -e '
+render | jq -e '
   any(.[]; .kind=="ClusterRole" and (.metadata.name | endswith("-manager-cluster-role"))) and
   any(.[]; .kind=="ClusterRoleBinding" and (.metadata.name | endswith("-manager-rolebinding"))) and
   all(.[]; .metadata.namespace != "istio-system") and

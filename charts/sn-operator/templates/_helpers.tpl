@@ -68,7 +68,7 @@ Expand to the namespace pulsar installs into.
 {{- default .Release.Namespace .Values.namespace -}}
 {{- end -}}
 
-{{/* Only an explicit empty string selects cluster-wide manager access. */}}
+{{/* The default empty string selects cluster-wide access. Null scopes the watch to the operator namespace. */}}
 {{- define "sn-operator.watchNamespaces" -}}
 {{- if eq .Values.watchNamespaces nil -}}
 {{- include "sn-operator.namespace" . -}}
