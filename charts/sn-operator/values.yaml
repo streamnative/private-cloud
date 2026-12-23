@@ -74,9 +74,9 @@ nameOverride: ""
 # -- It will override the name of deployment
 fullnameOverride: ""
 
-# -- Watch the operator namespace by default (namespace or Helm's -n).
-# Set a comma-separated namespace list to override it, or "" for cluster-wide access.
-watchNamespaces: null
+# -- Watch all namespaces by default (""). Set null to watch only the operator
+# namespace, or a comma-separated string to include specific workload namespaces.
+watchNamespaces: ""
 
 # Extra access for a shared Istio gateway outside watchNamespaces.
 # This grants Kubernetes permissions without expanding the operator cache.

@@ -82,13 +82,21 @@ spec:
         - name: ISTIO_NAMESPACE
           value: {{ $istio.namespace | quote }}
         {{- end }}
+        {{- $webhookConfigured := false }}
         {{- range .Values.env }}
+        {{- if eq .name "SN_OPERATOR_WEBHOOK_ENABLE" }}
+        {{- $webhookConfigured = true }}
+        {{- end }}
         {{- if and $istioRBAC.create (eq .name "ISTIO_NAMESPACE") }}
         {{- fail "set istio.namespace instead of env.ISTIO_NAMESPACE when istio.rbac.create is enabled" }}
         {{- end }}
         {{- if or (not $brokerAdminAuth.enabled) (not (has .name $managedEnv)) }}
         {{- toYaml (list .) | nindent 8 }}
         {{- end }}
+        {{- end }}
+        {{- if not $webhookConfigured }}
+        - name: SN_OPERATOR_WEBHOOK_ENABLE
+          value: "false"
         {{- end }}
         name: {{ .Values.containerName | default "manager" | quote }}
         securityContext:
