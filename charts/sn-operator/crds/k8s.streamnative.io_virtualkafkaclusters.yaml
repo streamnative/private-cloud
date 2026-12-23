@@ -72,12 +72,22 @@ spec:
                 - namespace
                 type: object
               resourceConfig:
+                description: |-
+                  ResourceConfig defines aggregate tenant quotas and cluster-wide resource limits.
+                  When omitted, the operator applies default quotas and resource limits.
+                  The operator converts aggregate byte-rate quotas to per-broker values before
+                  persisting them in VKC metadata.
                 properties:
                   enabled:
+                    description: |-
+                      Enabled controls whether the operator applies quotas and resource limits.
+                      When omitted, quotas and resource limits are enabled.
+                      Set to false to remove this VKC's quotas and resource limits from its metadata.
                     type: boolean
                   quotas:
                     properties:
                       consumerByteRate:
+                        description: ConsumerByteRate limits traffic in bytes per second for the whole VKC.
                         format: int64
                         minimum: 1048576
                         type: integer
@@ -86,6 +96,7 @@ spec:
                         minimum: 1
                         type: integer
                       producerByteRate:
+                        description: ProducerByteRate limits traffic in bytes per second for the whole VKC.
                         format: int64
                         minimum: 1048576
                         type: integer

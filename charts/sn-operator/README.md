@@ -124,7 +124,7 @@ cache stays scoped to the watched namespaces and the installation namespace.
 **Upgrading an existing release.** Review saved values before upgrading.
 To adopt the example, set `watchNamespaces` to the workload namespace and
 enable `istio.rbac.create` in the same upgrade. If you set `image.manager.tag`,
-update it to v0.22.8 or remove the override to use the chart default.
+update it to v0.22.11 or remove the override to use the chart default.
 
 After installation, verify access with the actual operator identity. With
 the example settings, the expected answers are `yes`, `yes`, and `no` if

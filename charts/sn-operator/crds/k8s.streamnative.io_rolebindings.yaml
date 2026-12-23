@@ -94,12 +94,14 @@ spec:
                           name:
                             type: string
                         type: object
-                      workloadServiceAccount:
+                      workspace:
                         properties:
                           name:
                             type: string
                         type: object
-                      workspace:
+                      workloadServiceAccount:
+                        description: WorkloadServiceAccountAttributes restricts a
+                          grant to a Cloud workload identity.
                         properties:
                           name:
                             type: string
