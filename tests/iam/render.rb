@@ -63,8 +63,8 @@ class IamChartTest < Minitest::Test
     assert_equal({ "ServiceAccount" => 1, "ClusterRole" => 1, "ClusterRoleBinding" => 1, "ConfigMap" => 2,
                    "Deployment" => 1, "Service" => 1, "PodDisruptionBudget" => 1, "HorizontalPodAutoscaler" => 1 }, kinds)
     refute deployment["spec"].key?("replicas"), "autoscaling is on by default"
-    assert_equal "docker.io/streamnative/iam:2.0.0", container["image"]
-    assert_equal "2.0.0", deployment.dig("metadata", "labels", "app.kubernetes.io/version")
+    assert_equal "docker.io/streamnative/iam:v2.0.2", container["image"]
+    assert_equal "v2.0.2", deployment.dig("metadata", "labels", "app.kubernetes.io/version")
     @docs.each do |doc|
       labels = doc.dig("metadata", "labels") || {}
       refute labels.keys.any? { |k| k.start_with?("iam.k8s.streamnative.io/") }, "#{doc["kind"]} has owner labels"

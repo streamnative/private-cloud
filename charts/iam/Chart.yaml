@@ -5,7 +5,7 @@ description: >-
   for brokers that have IAM enabled, from the OIDCProvider, IdentityPool, Role and RoleBinding resources.
 type: application
 version: 2.0.0-rc.1
-appVersion: "2.0.0"
+appVersion: "v2.0.2"
 kubeVersion: ">=1.25.0-0"
 icon: https://raw.githubusercontent.com/streamnative/charts/master/static/logo.svg
 sources:

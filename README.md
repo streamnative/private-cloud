@@ -42,7 +42,7 @@ before switching traffic. Existing v1 deployments can continue using their curre
 The [`iam` chart](charts/iam/README.md) deploys the StreamNative IAM service for Pulsar brokers that have IAM enabled.
 Install it in sn-operator's namespace, where it also creates the `iam-client` ConfigMap that tells sn-operator where
 those brokers reach the service. The `OIDCProvider`, `IdentityPool`, `Role` and `RoleBinding` CRDs come with the
-sn-operator chart. The chart isn't released yet: it waits for a public image of the service.
+sn-operator chart.
 
 ### Releasing the sn-operator chart
 

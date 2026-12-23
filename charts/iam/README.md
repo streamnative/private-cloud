@@ -7,9 +7,6 @@ the `OIDCProvider`, `IdentityPool`, `Role` and `RoleBinding` resources and serve
 Earlier sn-operator releases deployed the service from an `IAM` resource. sn-operator no longer does: this chart
 deploys it, and creates the `iam-client` ConfigMap that tells sn-operator where brokers reach it.
 
-> Release status: the chart is not released yet. It waits for a public image of the IAM service. Until then, install
-> it from this directory with an image you can pull.
-
 ## Requirements
 
 - Kubernetes 1.25 or later.
@@ -23,8 +20,15 @@ deploys it, and creates the `iam-client` ConfigMap that tells sn-operator where 
 ## Install
 
 ```sh
+helm install iam charts/iam -n <sn-operator namespace>
+```
+
+The chart deploys `docker.io/streamnative/iam:v2.0.2`, the version in its `appVersion`. The image is signed with the
+StreamNative product key and comes with SLSA provenance and SBOMs. To pin it by digest:
+
+```sh
 helm install iam charts/iam -n <sn-operator namespace> \
-  --set image.digest=sha256:<digest of the image you install>
+  --set image.digest=sha256:dbd5e18b371b5565c1d802989e044588b752e08f12b217a7850c57361a792724
 ```
 
 Then enable IAM on a broker with the annotation `k8s.streamnative.io/iam-enabled: "true"`. Before you do, bind the
@@ -103,7 +107,7 @@ autoscaling.k8s.io/v1/VerticalPodAutoscaler` to render the VPA, and `--kube-vers
 | Value | Default |
 |---|---|
 | `nameOverride` | the release name |
-| `image.repository`, `.tag`, `.digest`, `.pullPolicy` | `docker.io/streamnative/iam`, the chart's `appVersion`, none, unset. A digest wins over the tag |
+| `image.repository`, `.tag`, `.digest`, `.pullPolicy` | `docker.io/streamnative/iam`, the chart's `appVersion` (`v2.0.2`), none, unset. A digest wins over the tag |
 | `replicas` | `2`, used only with autoscaling off |
 | `minReadySeconds` | `10` |
 | `podDisruptionBudget.enabled` | `true` |
@@ -297,5 +301,5 @@ remove are deleted.
 
 ## Release
 
-The chart will be released from tags `iam-<version>` on `main`, like the other charts in this
-repository. `ci/scan-values.yaml` pins the image by digest for the release build's lint and scan.
+The chart is released from tags `iam-<version>` on `main`, like the other charts in this repository.
+`ci/scan-values.yaml` pins the image by digest for the release build's lint and scan.
