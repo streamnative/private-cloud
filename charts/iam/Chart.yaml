@@ -1,0 +1,12 @@
+apiVersion: v2
+name: iam
+description: >-
+  StreamNative IAM service for Private Cloud: authenticates callers and checks their permissions (WhoAmI and CanIDo)
+  for brokers that have IAM enabled, from the OIDCProvider, IdentityPool, Role and RoleBinding resources.
+type: application
+version: 2.0.0-rc.1
+appVersion: "v2.0.2"
+kubeVersion: ">=1.25.0-0"
+icon: https://raw.githubusercontent.com/streamnative/charts/master/static/logo.svg
+sources:
+  - https://github.com/streamnative/private-cloud

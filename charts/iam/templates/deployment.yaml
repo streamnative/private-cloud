@@ -1,0 +1,153 @@
+{{- $name := include "iam.name" . -}}
+{{- $pod := .Values.pod -}}
+{{- $res := $pod.resources | default dict -}}
+{{- if not (dig "limits" "memory" "" $res) -}}
+{{- fail "pod.resources.limits.memory is required" -}}
+{{- end -}}
+{{- if .Values.autoscaling.enabled -}}
+{{- if not (dig "requests" "cpu" "" $res) -}}
+{{- fail "pod.resources.requests.cpu is required with autoscaling" -}}
+{{- end -}}
+{{- if gt (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas) -}}
+{{- fail (printf "autoscaling.minReplicas (%v) is over maxReplicas (%v)" .Values.autoscaling.minReplicas .Values.autoscaling.maxReplicas) -}}
+{{- end -}}
+{{- end -}}
+{{- /* With the PodDisruptionBudget on, fewer than two pods would let a single eviction or restart take the service down. */ -}}
+{{- if .Values.podDisruptionBudget.enabled -}}
+{{- $floor := ternary .Values.autoscaling.minReplicas .Values.replicas .Values.autoscaling.enabled -}}
+{{- if lt (int $floor) 2 -}}
+{{- fail (printf "%s is %v: keep at least 2 pods while podDisruptionBudget.enabled, so no restart takes every pod down" (ternary "autoscaling.minReplicas" "replicas" .Values.autoscaling.enabled) $floor) -}}
+{{- end -}}
+{{- end -}}
+{{- /* The pod labels: the user's, then the selector's, then the mesh's; the scrape labels unless set. */ -}}
+{{- $istioLabels := dict -}}
+{{- $mesh := include "iam.mesh" . | fromYaml -}}
+{{- if and .Values.istio.enabled (not $mesh.onMesh) -}}
+{{- /* mtls.mode none: opt out of both injection and ambient, whatever the namespace enrolls. */ -}}
+{{- $_ := set $istioLabels "sidecar.istio.io/inject" "false" -}}
+{{- $_ := set $istioLabels "istio.io/dataplane-mode" "none" -}}
+{{- else if .Values.istio.enabled -}}
+{{- if eq .Values.istio.dataplaneMode "ambient" -}}
+{{- $_ := set $istioLabels "istio.io/dataplane-mode" "ambient" -}}
+{{- else if .Values.istio.revision -}}
+{{- $_ := set $istioLabels "istio.io/rev" .Values.istio.revision -}}
+{{- end -}}
+{{- end -}}
+{{- $podLabels := merge (dict) $istioLabels (include "iam.selectorLabels" . | fromYaml) (deepCopy ($pod.labels | default dict)) (dict "metrics.cloud.streamnative.io/scrape" "true" "logs.cloud.streamnative.io/scrape" "true") -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "iam.metadata" (dict "root" . "name" $name) | nindent 2 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicas }}
+  {{- end }}
+  # A replacement pod must stay Ready this long before the rollout takes down the next one.
+  minReadySeconds: {{ .Values.minReadySeconds }}
+  selector:
+    matchLabels:
+      {{- include "iam.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- toYaml $podLabels | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "9464"
+        # The pods roll when iam.toml changes (and only then: the revocation lists reload live).
+        cloud.streamnative.io/checksum-config: {{ include "iam.toml" . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      # Covers the request timeout (10 s by default) and a margin, so calls in flight finish after SIGTERM.
+      terminationGracePeriodSeconds: 25
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $pod.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $pod.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $pod.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: {{ include "iam.componentName" . }}
+        image: {{ include "iam.image" . | quote }}
+        {{- with .Values.image.pullPolicy }}
+        imagePullPolicy: {{ . }}
+        {{- end }}
+        args:
+        - --config
+        - /etc/iam/config/iam.toml
+        ports:
+        - name: grpc
+          containerPort: 9090
+        - name: http
+          containerPort: 8080
+        - name: metrics
+          containerPort: 9464
+        # Alive while the process serves; ready once the records are loaded and the heap guard isn't refusing.
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 5
+          failureThreshold: 2
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 2
+          failureThreshold: 30
+        resources:
+          {{- toYaml $res | nindent 10 }}
+        # The service stops on a setting it doesn't accept and says why on stderr; this puts it in the pod status.
+        terminationMessagePolicy: FallbackToLogsOnError
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: config
+          mountPath: /etc/iam/config
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}-config
+      # Across zones, then nodes: a pod in every zone lets the Service and the DestinationRule keep each client's
+      # calls in its zone. ScheduleAnyway, so a single-zone cluster or a full zone still schedules; matchLabelKeys,
+      # so only the pods of the same rollout count.
+      topologySpreadConstraints:
+      {{- range list "topology.kubernetes.io/zone" "kubernetes.io/hostname" }}
+      - maxSkew: 1
+        topologyKey: {{ . }}
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            {{- include "iam.selectorLabels" $ | nindent 12 }}
+        matchLabelKeys:
+        - pod-template-hash
+      {{- end }}

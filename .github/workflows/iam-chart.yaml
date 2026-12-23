@@ -1,0 +1,41 @@
+name: Private Cloud IAM chart
+on:
+  pull_request:
+    paths:
+      - charts/iam/**
+      - tests/iam/**
+      - .github/workflows/iam-chart.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        helm: [v3.16.3, v4.3.2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ matrix.helm }}
+      - run: ruby tests/iam/render.rb
+      - name: Lint, package and render offline
+        run: |
+          helm lint charts/iam --strict -f tests/iam/values.yaml
+          helm package charts/iam --destination "$RUNNER_TEMP"
+          helm template iam "$RUNNER_TEMP"/iam-*.tgz -n sn-system -f tests/iam/values.yaml > /dev/null
+      - name: Lint and render the package with the release values
+        run: |
+          helm lint charts/iam --strict -f charts/iam/ci/scan-values.yaml
+          tar -xzOf "$RUNNER_TEMP"/iam-*.tgz iam/ci/scan-values.yaml > "$RUNNER_TEMP/scan-values.yaml"
+          helm template release "$RUNNER_TEMP"/iam-*.tgz -f "$RUNNER_TEMP/scan-values.yaml" > /dev/null
+      - name: Render the optional objects
+        run: |
+          helm template iam charts/iam -n sn-system -f charts/iam/ci/scan-values.yaml --kube-version 1.31.0 \
+            --api-versions autoscaling.k8s.io/v1/VerticalPodAutoscaler \
+            --set-json 'config={"datastore":{"namespaces":["east","west"]}}' > /dev/null

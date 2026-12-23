@@ -1,0 +1,18 @@
+IAM service in {{ .Release.Namespace }}:
+  gRPC     {{ include "iam.name" . }}.{{ .Release.Namespace }}.svc.cluster.local:9090
+  HTTP     {{ include "iam.name" . }}.{{ .Release.Namespace }}.svc.cluster.local:8080
+  Metrics  {{ include "iam.name" . }}.{{ .Release.Namespace }}.svc.cluster.local:9464/metrics
+{{- if .Values.iamClient.create }}
+
+Brokers with IAM enabled reach it through the ConfigMap iam-client in {{ include "iam.clientNamespace" . }}
+(target: {{ include "iam.clientTarget" . }}). That must be sn-operator's namespace.
+{{- end }}
+{{- range $group := .Values.rbac.apiGroups }}
+{{- range $kind := list "OIDCProvider" "IdentityPool" "Role" "RoleBinding" }}
+{{- if not ($.Capabilities.APIVersions.Has (printf "%s/v1alpha1/%s" $group $kind)) }}
+
+WARNING: the cluster doesn't serve {{ $kind }} ({{ $group }}/v1alpha1). These CRDs come with the sn-operator chart,
+not this one: install or upgrade sn-operator first. (`helm template` doesn't see the cluster's APIs.)
+{{- end }}
+{{- end }}
+{{- end }}

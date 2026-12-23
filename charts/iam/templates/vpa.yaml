@@ -1,0 +1,28 @@
+{{- /* Like sn-operator, only when the cluster serves the VPA API. */ -}}
+{{- with .Values.verticalAutoscaling }}
+{{- if and .enabled ($.Capabilities.APIVersions.Has "autoscaling.k8s.io/v1/VerticalPodAutoscaler") }}
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  {{- include "iam.metadata" (dict "root" $ "name" (include "iam.name" $)) | nindent 2 }}
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "iam.name" $ }}
+  updatePolicy:
+    # Never InPlaceOrRecreate/Auto: the service reads its memory limit once, at start.
+    updateMode: {{ .updateMode | default "Recreate" }}
+    minReplicas: 2
+  resourcePolicy:
+    containerPolicies:
+    - containerName: {{ include "iam.componentName" $ }}
+      controlledResources:
+      - memory
+      controlledValues: RequestsAndLimits
+      minAllowed:
+        memory: {{ .minMemory | default "512Mi" }}
+      maxAllowed:
+        memory: {{ .maxMemory | default "16Gi" }}
+{{- end }}
+{{- end }}

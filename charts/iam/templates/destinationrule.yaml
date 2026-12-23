@@ -1,0 +1,20 @@
+{{- /* On the mesh, as the PeerAuthentication: keeps a sidecar client's calls in its own zone, which the Service's
+trafficDistribution does not reach. No tls, so auto mTLS follows the PeerAuthentication. Istio fails over to another
+zone only once a zone's pods are ejected, so locality load balancing needs outlier detection, up to 100%. */ -}}
+{{- if (include "iam.mesh" . | fromYaml).onMesh }}
+apiVersion: {{ include "iam.istioApiVersion" (dict "root" . "group" "networking.istio.io" "kind" "DestinationRule" "override" .Values.istio.destinationRuleApiVersion) }}
+kind: DestinationRule
+metadata:
+  {{- include "iam.istioMetadata" . | nindent 2 }}
+spec:
+  host: {{ include "iam.name" . }}.{{ .Release.Namespace }}.svc.cluster.local
+  trafficPolicy:
+    loadBalancer:
+      localityLbSetting:
+        enabled: true
+    outlierDetection:
+      consecutiveGatewayErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 100
+{{- end }}

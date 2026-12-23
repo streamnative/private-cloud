@@ -1,0 +1,13 @@
+{{- /* Where sn-operator's brokers with IAM enabled reach the service: key target, host:port, in sn-operator's
+namespace. sn-operator reads only this ConfigMap and has no default address. */ -}}
+{{- if .Values.iamClient.create }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: iam-client
+  namespace: {{ include "iam.clientNamespace" . }}
+  labels:
+    {{- include "iam.labels" . | nindent 4 }}
+data:
+  target: {{ include "iam.clientTarget" . | quote }}
+{{- end }}

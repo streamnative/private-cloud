@@ -1,0 +1,12 @@
+# Values the release build lints and renders this chart with; not for installs. The image the chart deploys must be
+# pinned by digest: the release candidate's (docker.io/snstage/iam) for an iam-X.Y.Z-rc.N, the final image's
+# (docker.io/streamnative/iam) for the last candidate before iam-X.Y.Z, which is tagged on that candidate's commit.
+image:
+  repository: docker.io/streamnative/iam
+  digest: sha256:dbd5e18b371b5565c1d802989e044588b752e08f12b217a7850c57361a792724 # v2.0.2
+istio:
+  enabled: true
+  mtls:
+    mode: strict
+revocationSecrets:
+  - oidc-token-lists
