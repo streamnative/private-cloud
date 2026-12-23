@@ -75,7 +75,8 @@ labels:
 {{- end }}
 {{- end -}}
 
-{{- /* The Secret rule: revocationSecrets, by name. Empty when none are listed. */ -}}
+{{- /* The Secret rule: get on the revocationSecrets, by name. The service reads a token list's Secret with get only.
+Empty when none are listed. */ -}}
 {{- define "iam.secretRule" -}}
 {{- $names := .Values.revocationSecrets | default list | uniq | sortAlpha -}}
 {{- if $names }}
@@ -87,6 +88,49 @@ labels:
   {{- toYaml $names | nindent 2 }}
   verbs:
   - get
+{{- end }}
+{{- end -}}
+
+{{- /* The Secrets the service watches, as YAML {names: [...]}: those of the KubernetesSecret token lists (revocation,
+permanent-tokens) of the providers in config.authentication.providers, which it watches in every namespace so that a
+change applies at once, and only those that revocationSecrets also lists. Token lists of OIDCProvider resources are
+read with get only and never watched. */ -}}
+{{- define "iam.watchedSecrets" -}}
+{{- $granted := .Values.revocationSecrets | default list -}}
+{{- $doc := include "iam.configDoc" . | fromYaml -}}
+{{- $authn := get $doc "authentication" -}}
+{{- $names := list -}}
+{{- if kindIs "map" $authn -}}
+{{- $providers := get $authn "providers" -}}
+{{- if kindIs "slice" $providers -}}
+{{- range $p := $providers -}}
+{{- if kindIs "map" $p -}}
+{{- range $key := list "revocation" "permanent-tokens" -}}
+{{- $l := get $p $key -}}
+{{- if and (kindIs "map" $l) (eq (get $l "type" | toString) "KubernetesSecret") (has (get $l "name") $granted) -}}
+{{- $names = append $names (get $l "name") -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- dict "names" ($names | uniq | sortAlpha) | toYaml -}}
+{{- end -}}
+
+{{- /* The watch rule: list and watch, by name, on the Secrets that iam.watchedSecrets names. Only with the
+cluster-wide ClusterRole: the service watches them in every namespace (fieldSelector=metadata.name=<name>), which a
+Role can't grant. Empty when nothing is watched. */ -}}
+{{- define "iam.secretWatchRule" -}}
+{{- $names := (include "iam.watchedSecrets" . | fromYaml).names -}}
+{{- if $names }}
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  resourceNames:
+  {{- toYaml $names | nindent 2 }}
+  verbs:
   - list
   - watch
 {{- end }}

@@ -208,7 +208,7 @@
       }
     },
     "revocationSecrets": {
-      "description": "The Secrets the service may get, list and watch, by name, in every served namespace.",
+      "description": "The Secrets the service may get, by name, in every served namespace; list and watch only for those the config's providers name, cluster-wide.",
       "type": "array",
       "items": {
         "type": "string",

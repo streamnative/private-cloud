@@ -221,7 +221,8 @@ class IamChartTest < Minitest::Test
     assert_equal "sn-system-iam", role.dig("metadata", "name")
     assert_equal [[["k8s.streamnative.io"], %w[roles rolebindings oidcproviders identitypools clusterroles], nil],
                   [[""], ["secrets"], ["oidc-token-lists"]]], rules(role)
-    assert role["rules"].all? { |r| r["verbs"] == %w[get list watch] }
+    # Token lists are read with get; nothing in the config watches them, so no list or watch on Secrets.
+    assert_equal [%w[get list watch], %w[get]], role["rules"].map { |r| r["verbs"] }
     binding = objects("ClusterRoleBinding").first
     assert_equal [{ "kind" => "ServiceAccount", "name" => "iam", "namespace" => "sn-system" }], binding["subjects"]
     assert_empty objects("Role")
@@ -229,6 +230,34 @@ class IamChartTest < Minitest::Test
     with_values("revocationSecrets" => [])
     render
     refute rules(objects("ClusterRole").first).any? { |r| r[1] == ["secrets"] }
+  end
+
+  def provider_with_lists(revocation, permanent)
+    { "authentication" => { "providers" => [{
+      "name" => "keys", "discovery-url" => "https://issuer.example.com/.well-known/openid-configuration",
+      "revocation" => { "type" => "KubernetesSecret", "name" => revocation, "key" => "revocation-list.json",
+                        "namespace" => "'pulsar'" },
+      "permanent-tokens" => { "type" => "KubernetesSecret", "name" => permanent, "key" => "permanent.json",
+                              "namespace" => "'pulsar'" },
+      "pools" => [{ "name" => "keys", "expression" => "'pulsar' in claims.aud" }],
+    }] } }
+  end
+
+  def test_secret_watch_only_for_config_providers
+    # The config's providers' Secrets are watched in every namespace: list and watch by name, only those granted.
+    with_values("config" => provider_with_lists("oidc-token-lists", "not-granted"))
+    render
+    secrets = objects("ClusterRole").first["rules"].select { |r| r["resources"] == ["secrets"] }
+    assert_equal [[["oidc-token-lists"], %w[get]], [["oidc-token-lists"], %w[list watch]]],
+                 secrets.map { |r| [r["resourceNames"], r["verbs"]] }
+
+    # With namespaces, a Role can't grant a watch in every namespace: get only, in each Role.
+    with_values("config" => provider_with_lists("oidc-token-lists", "oidc-token-lists")
+                  .merge("datastore" => { "namespaces" => %w[west] }))
+    render
+    assert_equal [[["k8s.streamnative.io"], ["clusterroles"], nil]], rules(objects("ClusterRole").first)
+    role = object("Role", "sn-system-iam", namespace: "west")
+    assert_equal [%w[get list watch], %w[get]], role["rules"].map { |r| r["verbs"] }
   end
 
   def test_namespaced_rbac

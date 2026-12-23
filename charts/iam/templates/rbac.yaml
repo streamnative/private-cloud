@@ -3,8 +3,9 @@ Read access to the IAM resources, in each group of rbac.apiGroups. With config.d
 ClusterRole covers every namespace. With namespaces listed, each one gets a Role for the namespaced kinds and the
 revocationSecrets, and the ClusterRole keeps only the cluster-scoped clusterroles kind. The service lists every IAM
 kind the cluster serves, and one it may not read stops its load, so clusterroles is always granted. The service never
-writes, and reads Secrets only by the revocationSecrets names (list and watch by name need
-fieldSelector=metadata.name=<name>, which is how the service watches them).
+writes. It reads Secrets only by name: get on the revocationSecrets, plus, cluster-wide only, list and watch on those
+that the config's providers name (list and watch by name need fieldSelector=metadata.name=<name>, which is how the
+service watches them).
 */ -}}
 {{- $name := include "iam.clusterObjectName" . -}}
 {{- $served := (include "iam.servedNamespaces" . | fromYaml).ns -}}
@@ -21,6 +22,7 @@ rules:
 {{- else }}
 {{ include "iam.rbacRules" (dict "root" . "resources" (append $namespaced "clusterroles")) }}
 {{- include "iam.secretRule" . }}
+{{- include "iam.secretWatchRule" . }}
 {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1

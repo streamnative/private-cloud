@@ -172,11 +172,11 @@ config:
 
 The service only reads.
 
-| Scope | Rules (`get`, `list`, `watch`) |
-|---|---|
-| ClusterRole, without `datastore.namespaces` | `roles`, `rolebindings`, `oidcproviders`, `identitypools` and `clusterroles` in each `rbac.apiGroups` group; the `revocationSecrets` Secrets |
-| ClusterRole, with `datastore.namespaces` | `clusterroles` only |
-| Role in each listed namespace | `roles`, `rolebindings`, `oidcproviders`, `identitypools`; the `revocationSecrets` Secrets |
+| Scope | IAM resources (`get`, `list`, `watch`) | Secrets, by name |
+|---|---|---|
+| ClusterRole, without `datastore.namespaces` | `roles`, `rolebindings`, `oidcproviders`, `identitypools` and `clusterroles` in each `rbac.apiGroups` group | `get` on the `revocationSecrets`; `list` and `watch` on those that `config.authentication.providers` names |
+| ClusterRole, with `datastore.namespaces` | `clusterroles` only | none |
+| Role in each listed namespace | `roles`, `rolebindings`, `oidcproviders`, `identitypools` | `get` on the `revocationSecrets` |
 
 The service lists every IAM kind that the cluster serves, and one it may not read stops it from loading. So
 `clusterroles` is always granted, even where no CRD defines it yet.
@@ -184,9 +184,14 @@ The service lists every IAM kind that the cluster serves, and one it may not rea
 ### Revocation lists
 
 A provider's token lists (`revocation`, and `permanent-tokens` for tokens without an expiry) are read from a Secret,
-`{type: KubernetesSecret, name, key}`. The service reads these Secrets through the Kubernetes API and watches them, so
-a change applies at once. List their names in `revocationSecrets`, which grants access to those names only. If a
-list's Secret isn't granted, the service logs the error and can't check tokens against that list.
+`{type: KubernetesSecret, name, key}`. The service reads a list's Secret with `get` and reads it again every 30
+seconds. List their names in `revocationSecrets`, which grants `get` on those names only. If a list's Secret isn't
+granted, the service logs the error and can't check tokens against that list.
+
+The service also watches the Secrets that the providers in `config.authentication.providers` name, in every
+namespace, so a change applies at once. The chart grants that `list` and `watch`, by name, only for those Secrets,
+only when they are in `revocationSecrets`, and only without `datastore.namespaces` (a Role can't grant a watch in every
+namespace). Otherwise the watch is refused, the service logs a warning, and changes apply at the next read.
 
 **Define a provider that needs token lists in the config.** A provider in `config.authentication.providers` is
 trusted in every namespace. Its lists also name the namespace their Secret is read in: `namespace` is a CEL

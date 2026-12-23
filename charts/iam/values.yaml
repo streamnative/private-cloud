@@ -89,10 +89,11 @@ rbac:
   apiGroups:
     - k8s.streamnative.io
 
-# The Secrets, by name, that the service may get, list and watch: those that the token lists (revocation,
-# permanent-tokens) of the providers in config.authentication.providers name; the README's "Revocation lists" shows
-# how. The grant is in every served namespace and covers only these names. Empty grants no Secret access, and then
-# those lists can't be read.
+# The Secrets, by name, that the service may get: those that the token lists (revocation, permanent-tokens) of the
+# providers in config.authentication.providers name; the README's "Revocation lists" shows how. The grant is in every
+# served namespace and covers only these names. Without config.datastore.namespaces, the chart also grants list and
+# watch, by name and cluster-wide, on those that the config's providers name, so a change applies at once. Empty grants
+# no Secret access, and then those lists can't be read.
 revocationSecrets: []
 
 # The ConfigMap iam-client, whose key target tells sn-operator where brokers with IAM enabled reach this service.
